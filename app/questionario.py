@@ -309,8 +309,7 @@ class Questionario:
             f"Pronto, anotei! 📒 {anotado[0].upper() + anotado[1:]}.\n\n"
             "Vou levar isso em conta nas respostas. Quando o bebê for pesado ou "
             "medido de novo, é só me contar — ou mandar *PERFIL* para "
-            "responder tudo de novo. Para ver o que guardei, *MEUS DADOS*.\n\n"
-            "Agora, qual é a sua dúvida?"
+            "responder tudo de novo. Para ver o que guardei, *MEUS DADOS*."
         )
 
 

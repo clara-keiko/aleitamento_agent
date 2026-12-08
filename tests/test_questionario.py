@@ -110,8 +110,12 @@ class TestQuestionario:
         pipeline, channel, _ = montar(memoria)
         conversar(pipeline, "oi", "1", "1", "2", "15/09/2026", "1", "5,1 kg", "58", "1", "31")
 
-        resumo = channel.sent[-1][1]
+        # Resumo, depois as ideias do que perguntar para a fase do bebê.
+        resumo, ideias = channel.sent[-2][1], channel.sent[-1][1]
         assert "Pronto, anotei" in resumo
+        assert "para essa fase do bebê" in ideias
+        assert "Quantas vezes por dia o bebê deve mamar?" in ideias
+        assert "DICAS" in ideias
         assert "15/09/2026" in resumo and "menina" in resumo and "31 anos" in resumo
 
         perfil = memoria.perfil(NUMERO)
@@ -149,7 +153,8 @@ class TestQuestionario:
     def test_outra_pessoa_nao_guarda_dado_do_bebe(self, memoria):
         pipeline, channel, _ = montar(memoria)
         conversar(pipeline, "oi", "1", "4")
-        assert "não guardo informações sobre o bebê" in channel.sent[-1][1]
+        assert "não guardo informações sobre o bebê" in channel.sent[-2][1]
+        assert "Ideias do que me perguntar" in channel.sent[-1][1]
         assert not pipeline.questionario.ativo(NUMERO)
         assert memoria.perfil(NUMERO)["bebes"] == []
 
@@ -157,7 +162,7 @@ class TestQuestionario:
         pipeline, channel, _ = montar(memoria)
         conversar(pipeline, "oi", "1", "pular")
         assert not pipeline.questionario.ativo(NUMERO)
-        assert "não guardo informações sobre o bebê" in channel.sent[-1][1]
+        assert "não guardo informações sobre o bebê" in channel.sent[-2][1]
 
     def test_gestante(self, memoria):
         pipeline, channel, _ = montar(memoria)
@@ -165,7 +170,20 @@ class TestQuestionario:
         perfil = memoria.perfil(NUMERO)
         assert perfil["gestante"] is True
         assert perfil["data_provavel_parto"] == dt.date(2027, 3, 15)
-        assert "Pronto, anotei" in channel.sent[-1][1]
+        assert "Pronto, anotei" in channel.sent[-2][1]
+        assert "para a gestação" in channel.sent[-1][1]
+
+    def test_dicas_a_qualquer_momento_sem_gastar_o_modelo(self, memoria):
+        pipeline, channel, engine = montar(memoria)
+        conversar(pipeline, "oi", "1", "1", "2", "15/01/2026", "pular", "pular", "pular", "pular", "pular")
+        conversar(pipeline, "Dicas")
+        assert "Até quando é recomendado amamentar?" in channel.sent[-1][1]
+        assert not engine.calls
+
+    def test_parar_nao_manda_ideias(self, memoria):
+        pipeline, channel, _ = montar(memoria)
+        conversar(pipeline, "oi", "1", "parar")
+        assert "Ideias" not in channel.sent[-1][1]
 
     def test_parar_no_meio(self, memoria):
         pipeline, channel, _ = montar(memoria)

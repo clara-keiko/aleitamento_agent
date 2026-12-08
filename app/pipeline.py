@@ -8,7 +8,7 @@ no ar) e checagem de fundamentação depois.
 import datetime as dt
 import time
 
-from app import caderneta, familia, guardrails, pagamentos, planos
+from app import caderneta, familia, guardrails, pagamentos, planos, sugestoes
 from app.channels.base import Channel, IncomingMessage
 from app.config import Settings
 from app.lembretes import LEMBRETES, VERSAO_LEMBRETES
@@ -244,9 +244,16 @@ class MessagePipeline:
         if self.questionario and self.questionario.ativo(message.sender):
             seguinte = self._na_memoria_questionario(message.sender, text)
             if seguinte:
-                if not self.questionario.ativo(message.sender):
-                    seguinte += self._pergunta_de_lembretes(message.sender)
+                terminou = not self.questionario.ativo(message.sender)
                 self.channel.send_text(message.sender, seguinte)
+                if terminou and not self.questionario.e_parada(text):
+                    # Fim do PERFIL: ideias do que perguntar, para a fase do
+                    # bebê. A pergunta dos lembretes vai por último, para o
+                    # "1" ou "2" dela ser a resposta seguinte.
+                    self.channel.send_text(message.sender, self._sugestoes(message.sender))
+                    lembretes = self._pergunta_de_lembretes(message.sender).strip()
+                    if lembretes:
+                        self.channel.send_text(message.sender, lembretes)
                 return "questionario"
 
         # "Ela pesou 5,2 kg", "tenho 33 anos": dado de perfil dito de
@@ -519,6 +526,11 @@ class MessagePipeline:
         self.channel.send_text(sender, situacao + familia.explicacao_para_o_titular(vagas))
         return "familia_explicada"
 
+    def _sugestoes(self, sender: str) -> str:
+        perfil = self._na_memoria("perfil", sender) if self._memoria_ligada else None
+        hoje = self.questionario._hoje() if self.questionario else dt.date.today()
+        return sugestoes.mensagem_de_sugestoes(perfil, hoje, self.settings.enable_audio)
+
     def _pergunta_de_lembretes(self, sender: str) -> str:
         """Depois do questionário com bebê: oferecer os lembretes, uma vez."""
         if not self._lembretes_ligados or sender in self._lembretes_pendentes:
@@ -665,6 +677,10 @@ class MessagePipeline:
                 resposta = fallback_message()
             self.channel.send_text(sender, resposta)
             return "cancelar_assinatura"
+
+        if guardrails.is_help_command(text):
+            self.channel.send_text(sender, self._sugestoes(sender))
+            return "dicas"
 
         if guardrails.is_plan_command(text):
             situacao = self._situacao_do_plano(sender)

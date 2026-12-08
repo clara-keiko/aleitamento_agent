@@ -372,7 +372,7 @@ def welcome_message() -> str:
         "• Em emergência, ligue *192* (SAMU).\n\n"
         "Suas mensagens são usadas só para responder você. "
         "Envie *SAIR* a qualquer momento para encerrar e apagar seu histórico.\n\n"
-        "Qual é a sua dúvida?"
+        "Qual é a sua dúvida? Se quiser ideias do que perguntar, mande *DICAS*."
     )
 
 
@@ -488,6 +488,14 @@ PLAN_KEYWORDS = {"plano", "meu plano", "minhas perguntas", "quantas perguntas te
 
 def is_plan_command(text: str) -> bool:
     return normalize(text).strip(" .!?") in PLAN_KEYWORDS
+
+
+HELP_KEYWORDS = {"dicas", "dica", "ajuda", "menu", "o que posso perguntar",
+                 "o que voce faz", "o que voce sabe", "como funciona"}
+
+
+def is_help_command(text: str) -> bool:
+    return normalize(text).strip(" .!?") in HELP_KEYWORDS
 
 
 SUBSCRIBE_KEYWORDS = {"assinar", "quero assinar", "assinar plus", "assinar lactai plus", "assinatura"}

@@ -442,7 +442,7 @@ def _bloco_de_assinaturas() -> str:
     return f"""
 <h2>Planos e assinaturas</h2>
 <p class="sub">Limites por plano: {html.escape(estado)}. Gratuito:
-{settings.limite_mensal_gratuito}/mês e {settings.limite_diario_gratuito}/dia. LactAI Plus:
+{settings.limite_mensal_gratuito}/mês{f" e {settings.limite_diario_gratuito}/dia" if settings.limite_diario_gratuito else " (sem limite por dia)"}. LactAI Plus:
 {settings.limite_mensal_assinante}/mês e {settings.limite_diario_assinante}/dia.
 Assinaturas ativas: <b>{ativas}</b>.</p>
 <form method="post" action="/admin/piloto/assinatura">

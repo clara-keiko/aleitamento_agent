@@ -134,10 +134,14 @@ services:
       # o modelo lembrete_vacina_mesversario (ver docs/LEMBRETES.md).
       - key: LEMBRETES_ATIVOS
         value: "false"
-      # Planos: gratuito 10/mês (5/dia), LactAI Plus 150/mês (30/dia). Só
-      # "true" quando o piloto acabar; até lá vale o limite diário do piloto.
+      # Planos: gratuito 10/mês (sem limite por dia), LactAI Plus 150/mês
+      # (30/dia). Ligados em 08/12/2026; quem passa do limite recebe o ASSINAR.
       - key: PLANOS_ATIVOS
-        value: "false"
+        value: "true"
+      - key: LIMITE_MENSAL_GRATUITO
+        value: "10"
+      - key: LIMITE_DIARIO_GRATUITO
+        value: "0"
       # Cobrança do LactAI Plus (app/pagamentos.py), em nome da Watanabe AI
       # Tech. A chave fica só no painel do Render; o ambiente sai do prefixo
       # dela ($aact_prod_ = conta real). Conta real desde 27/11/2026.

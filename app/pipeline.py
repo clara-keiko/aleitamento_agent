@@ -843,12 +843,14 @@ class MessagePipeline:
 
         situacao = self._situacao_do_plano(sender)
         if situacao is not None:
-            if situacao.usados_dia >= situacao.plano.diario:
-                self.channel.send_text(sender, planos.mensagem_limite_diario(situacao))
-                return "limite_diario"
+            # O mensal primeiro: é ele que oferece o LactAI Plus. Limite
+            # diário 0 é sem limite por dia.
             if situacao.usados_mes >= situacao.plano.mensal:
                 self.channel.send_text(sender, planos.mensagem_limite_mensal(situacao, self.settings))
                 return "limite_mensal"
+            if 0 < situacao.plano.diario <= situacao.usados_dia:
+                self.channel.send_text(sender, planos.mensagem_limite_diario(situacao))
+                return "limite_diario"
             self._situacoes[sender] = situacao
             return None
 

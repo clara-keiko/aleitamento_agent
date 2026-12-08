@@ -197,7 +197,7 @@ class Settings:
     # limite diário do piloto, igual para todos.
     planos_ativos: bool = field(default_factory=lambda: _env_bool("PLANOS_ATIVOS", False))
     limite_mensal_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_MENSAL_GRATUITO", 10))
-    limite_diario_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_DIARIO_GRATUITO", 5))
+    limite_diario_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_DIARIO_GRATUITO", 0))
     limite_mensal_assinante: int = field(default_factory=lambda: _env_int("LIMITE_MENSAL_ASSINANTE", 150))
     limite_diario_assinante: int = field(default_factory=lambda: _env_int("LIMITE_DIARIO_ASSINANTE", 30))
     preco_assinatura: str = field(default_factory=lambda: _env("PRECO_ASSINATURA", "R$ 29,90"))

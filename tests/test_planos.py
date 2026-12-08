@@ -69,9 +69,17 @@ class TestGratuito:
         pipeline, _, _ = montar(memoria)
         assert perguntar(pipeline) == "respondido"
 
-    def test_limite_diario(self, memoria):
-        usar(memoria, 5)
+    def test_gratuito_sem_limite_por_dia(self, memoria):
+        usar(memoria, 9)
         pipeline, channel, _ = montar(memoria)
+        assert perguntar(pipeline) == "respondido"
+        # A 11ª no mesmo dia: é o mensal, que oferece o ASSINAR.
+        assert perguntar(pipeline) == "limite_mensal"
+        assert "LactAI Plus" in channel.sent[-1][1]
+
+    def test_limite_diario_quando_configurado(self, memoria):
+        usar(memoria, 5)
+        pipeline, channel, _ = montar(memoria, limite_diario_gratuito=5)
         assert perguntar(pipeline) == "limite_diario"
         assert "5 perguntas de hoje" in channel.sent[-1][1]
 

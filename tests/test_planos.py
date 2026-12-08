@@ -1,4 +1,4 @@
-"""Planos e limites por pessoa: 10/mês no gratuito, 150/mês no LactAI Plus."""
+"""Planos e limites por pessoa: gratuito (5/mês em produção), 150/mês no LactAI Plus."""
 
 import datetime as dt
 
@@ -35,6 +35,8 @@ def memoria(banco):
 
 
 def montar(memoria, ativos=True, **extra):
+    # Os testes fixam 10 por mês; o valor em produção vem do render.yaml.
+    extra.setdefault("limite_mensal_gratuito", 10)
     settings = Settings(openai_api_key="k", vector_store_id="vs", planos_ativos=ativos, **extra)
     channel = FakeChannel()
     engine = FakeEngine(answer=Answer(text="Resposta.", grounded=True, input_tokens=100))
@@ -187,3 +189,7 @@ class TestPainel:
         cliente.post("/admin/piloto/assinatura", headers=senha,
                      data={"numero": "21981814170", "acao": "cancelar"})
         assert memoria.assinatura(NUMERO) is None
+
+
+def test_padrao_do_gratuito_e_5_por_mes():
+    assert Settings(openai_api_key="k", vector_store_id="vs").limite_mensal_gratuito == 5

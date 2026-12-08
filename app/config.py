@@ -196,7 +196,7 @@ class Settings:
     # Planos e limites por pessoa (ver app/planos.py). Desligado: vale o
     # limite diário do piloto, igual para todos.
     planos_ativos: bool = field(default_factory=lambda: _env_bool("PLANOS_ATIVOS", False))
-    limite_mensal_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_MENSAL_GRATUITO", 10))
+    limite_mensal_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_MENSAL_GRATUITO", 5))
     limite_diario_gratuito: int = field(default_factory=lambda: _env_int("LIMITE_DIARIO_GRATUITO", 0))
     limite_mensal_assinante: int = field(default_factory=lambda: _env_int("LIMITE_MENSAL_ASSINANTE", 150))
     limite_diario_assinante: int = field(default_factory=lambda: _env_int("LIMITE_DIARIO_ASSINANTE", 30))

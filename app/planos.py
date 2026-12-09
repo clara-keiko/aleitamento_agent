@@ -87,9 +87,26 @@ def situacao(memoria, settings, numero: str, agora: dt.datetime) -> Situacao:
 # Mensagens
 # ----------------------------------------------------------------------
 
+def aviso_de_planos(settings) -> str:
+    """Vai nas boas-vindas: ninguém deve descobrir que há limite só quando
+    ele acaba."""
+    if not settings.planos_ativos:
+        return ""
+    return (
+        f"*Quanto custa:* o plano gratuito tem *{settings.limite_mensal_gratuito} "
+        "perguntas por mês*, sem cartão e sem cobrança automática. Quem quiser "
+        f"mais pode assinar o *LactAI Plus* ({settings.preco_assinatura}/mês, "
+        f"{settings.limite_mensal_assinante} perguntas). Preços, pagamento, "
+        f"cancelamento e reembolso: {settings.url_planos}"
+    )
+
+
 def _como_assinar(settings) -> str:
     if settings.asaas_api_key:
-        return "Para assinar, mande *ASSINAR*."
+        return (
+            "Para assinar, mande *ASSINAR*. Como funciona o pagamento, o "
+            f"cancelamento e o reembolso: {settings.url_planos}"
+        )
     if settings.link_assinatura:
         return f"Para assinar: {settings.link_assinatura}"
     return "Para assinar, escreva para clara@watanabeaitech.com."

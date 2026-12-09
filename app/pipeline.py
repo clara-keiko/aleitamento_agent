@@ -229,7 +229,7 @@ class MessagePipeline:
                 "" if risk.level == guardrails.EMERGENCY_NOW
                 else self._pergunta_de_memoria(message.sender)
             )
-            self.channel.send_text(message.sender, guardrails.welcome_message() + pergunta)
+            self.channel.send_text(message.sender, self._boas_vindas() + pergunta)
 
         if risk.level == guardrails.EMERGENCY_NOW:
             self.channel.send_text(message.sender, guardrails.emergency_message())
@@ -453,7 +453,7 @@ class MessagePipeline:
         self._perguntados.discard(sender)
         boas_vindas = ""
         if self.known_users.is_first_contact(sender):
-            boas_vindas = guardrails.welcome_message() + "\n\n"
+            boas_vindas = self._boas_vindas() + "\n\n"
         self.channel.send_text(
             sender,
             boas_vindas + familia.BEM_VINDA_A_FAMILIA + "\n\n"
@@ -525,6 +525,15 @@ class MessagePipeline:
         self._convites_familia_pendentes.add(sender)
         self.channel.send_text(sender, situacao + familia.explicacao_para_o_titular(vagas))
         return "familia_explicada"
+
+    def _boas_vindas(self) -> str:
+        return guardrails.welcome_message(planos.aviso_de_planos(self.settings))
+
+    @property
+    def _limite_do_piloto(self) -> int:
+        # Com os planos ligados, quem manda é o limite do plano, já explicado
+        # nas boas-vindas; o limite diário do piloto não vale.
+        return 0 if self.settings.planos_ativos else self.settings.limite_diario_por_pessoa
 
     def _sugestoes(self, sender: str) -> str:
         perfil = self._na_memoria("perfil", sender) if self._memoria_ligada else None
@@ -784,9 +793,9 @@ class MessagePipeline:
                 # Um balão só: cada mensagem a mais conta para o WhatsApp.
                 self.channel.send_text(
                     sender,
-                    guardrails.welcome_message()
+                    self._boas_vindas()
                     + "\n\n"
-                    + guardrails.pilot_welcome_message(self.settings.limite_diario_por_pessoa)
+                    + guardrails.pilot_welcome_message(self._limite_do_piloto)
                     + self._pergunta_de_memoria(sender),
                 )
                 return "convite_aceito"
@@ -817,9 +826,9 @@ class MessagePipeline:
             self.known_users.is_first_contact(forma)
         self.channel.send_text(
             numero,
-            guardrails.pilot_late_welcome_message(self.settings.limite_diario_por_pessoa)
+            guardrails.pilot_late_welcome_message(self._limite_do_piloto)
             + "\n\n"
-            + guardrails.welcome_message()
+            + self._boas_vindas()
             + self._pergunta_de_memoria(numero),
         )
 

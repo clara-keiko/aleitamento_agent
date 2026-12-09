@@ -18,9 +18,22 @@ As respostas vêm de material técnico, como os manuais do Ministério da Saúde
 Como começar: toque no link abaixo e envie a mensagem que já aparece pronta.
 https://wa.me/5521923681754?text=Quero%20participar%20da%20fase%20de%20testes%20do%20LactAI%20PILOTO30
 
-Planos:
-- Gratuito: 5 perguntas por mês.
-- LactAI Plus: R$ 29,90 por mês. São 150 perguntas por mês, e até 3 pessoas da família podem dividir o plano e o histórico do bebê.
+Quanto custa:
+- Gratuito: 5 perguntas por mês, para sempre. Sem cartão e sem cobrança automática. Emergências, cumprimentos e comandos não contam.
+- LactAI Plus: R$ 29,90 por mês, com 150 perguntas por mês. Até 3 pessoas da família podem dividir o plano e o histórico do bebê.
+- Quando as 5 perguntas do mês acabam, o LactAI avisa e elas voltam no dia 1º do mês seguinte. Você só paga se quiser assinar.
+
+Como assinar:
+1. No WhatsApp do LactAI, mande ASSINAR.
+2. Você recebe um link de pagamento do Asaas, a empresa que processa os pagamentos, em nome da Watanabe AI Tech.
+3. Escolha Pix, cartão de crédito ou boleto e pague. O LactAI confirma no WhatsApp.
+4. A mensalidade renova todo mês: no cartão, automaticamente; no Pix ou boleto, a nova cobrança chega por e-mail.
+
+Cancelamento e reembolso:
+- Cancele quando quiser mandando CANCELAR ASSINATURA. Sem multa e sem fidelidade; o mês pago continua valendo até o fim.
+- Desistiu nos primeiros 7 dias depois do pagamento? Devolvemos o valor integral. É só escrever para clara@watanabeaitech.com.
+
+Todos os detalhes sobre pagamento, renovação, cancelamento e reembolso: https://aleitamento-agent-cmb6.onrender.com/planos
 
 Seus dados: o LactAI só guarda informações com a sua autorização e segue a Lei Geral de Proteção de Dados (LGPD). Para apagar tudo, a qualquer momento, envie APAGAR. Política de privacidade: https://aleitamento-agent-cmb6.onrender.com/privacidade
 

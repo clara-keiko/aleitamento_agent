@@ -615,6 +615,16 @@ antes de liberar, ou as boas-vindas não chegam. Nada foi alterado.</p>{voltar}"
 <table><tr><th>Final</th><th>Resultado</th></tr>{tabela}</table>{voltar}""")
 
 
+PLANOS_HTML = Path(__file__).parent / "app" / "static" / "planos.html"
+
+
+@app.get("/planos", response_class=HTMLResponse)
+def planos_e_pagamento() -> Response:
+    """Preços, limites, pagamento, cancelamento e reembolso. Pública, como a
+    política de privacidade: é o link das mensagens de limite e do ASSINAR."""
+    return HTMLResponse(PLANOS_HTML.read_text(encoding="utf-8"))
+
+
 @app.get("/privacidade", response_class=HTMLResponse)
 def privacidade() -> Response:
     """Política de privacidade, sempre pública.

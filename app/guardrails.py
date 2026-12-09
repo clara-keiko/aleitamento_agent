@@ -355,7 +355,7 @@ def rate_limited_message() -> str:
     )
 
 
-def welcome_message() -> str:
+def welcome_message(planos: str = "") -> str:
     """Enviada no primeiro contato: escopo, natureza automatizada e dados.
 
     Cobre de uma vez a política da Meta (bot restrito a um caso de uso, sem
@@ -372,7 +372,8 @@ def welcome_message() -> str:
         "• Em emergência, ligue *192* (SAMU).\n\n"
         "Suas mensagens são usadas só para responder você. "
         "Envie *SAIR* a qualquer momento para encerrar e apagar seu histórico.\n\n"
-        "Qual é a sua dúvida? Se quiser ideias do que perguntar, mande *DICAS*."
+        + (planos + "\n\n" if planos else "")
+        + "Qual é a sua dúvida? Se quiser ideias do que perguntar, mande *DICAS*."
     )
 
 

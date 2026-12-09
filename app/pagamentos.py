@@ -149,7 +149,9 @@ def mensagem_link(url: str, settings) -> str:
         "• Modo família: até 3 pessoas dividem o plano e o histórico do bebê\n\n"
         f"Para assinar, toque no link e escolha Pix, cartão ou boleto:\n{url}\n\n"
         "Assim que o pagamento for confirmado, eu te aviso aqui. Para cancelar "
-        "quando quiser: *CANCELAR ASSINATURA*."
+        "quando quiser: *CANCELAR ASSINATURA*. Nos primeiros 7 dias, você pode "
+        "pedir o dinheiro de volta.\n\n"
+        f"Renovação, cancelamento e reembolso, em detalhes: {settings.url_planos}"
     )
 
 

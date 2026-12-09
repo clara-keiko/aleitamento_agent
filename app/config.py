@@ -91,6 +91,12 @@ class Settings:
             "URL_POLITICA", "https://aleitamento-agent-cmb6.onrender.com/privacidade"
         )
     )
+    # Página pública de planos, pagamento, cancelamento e reembolso.
+    url_planos: str = field(
+        default_factory=lambda: _env(
+            "URL_PLANOS", "https://aleitamento-agent-cmb6.onrender.com/planos"
+        )
+    )
     # Sem mensagem por este tempo, a conta fica inativa; inativa por este
     # outro, é apagada. Pedido de exclusão apaga na hora.
     retencao_meses_sem_uso: int = field(

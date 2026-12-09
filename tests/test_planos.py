@@ -193,3 +193,37 @@ class TestPainel:
 
 def test_padrao_do_gratuito_e_5_por_mes():
     assert Settings(openai_api_key="k", vector_store_id="vs").limite_mensal_gratuito == 5
+
+
+class TestTransparencia:
+    """Ninguém deve descobrir que há limite só quando ele acaba."""
+
+    def test_boas_vindas_explicam_o_limite_e_o_custo(self, memoria):
+        pipeline, channel, _ = montar(memoria)
+        perguntar(pipeline, "oi")
+        boas_vindas = channel.sent[0][1]
+        assert "10 perguntas por mês" in boas_vindas
+        assert "R$ 29,90/mês" in boas_vindas
+        assert "/planos" in boas_vindas
+
+    def test_sem_planos_ligados_nao_fala_de_preco(self, memoria):
+        pipeline, channel, _ = montar(memoria, ativos=False)
+        perguntar(pipeline, "oi")
+        assert "Quanto custa" not in channel.sent[0][1]
+
+    def test_limite_mensal_traz_o_link_das_regras(self, memoria):
+        usar(memoria, 10, AGORA - dt.timedelta(days=5))
+        pipeline, channel, _ = montar(memoria, asaas_api_key="$aact_teste")
+        assert perguntar(pipeline) == "limite_mensal"
+        assert "ASSINAR" in channel.sent[-1][1] and "/planos" in channel.sent[-1][1]
+
+
+def test_pagina_de_planos_e_publica():
+    from fastapi.testclient import TestClient
+
+    import main
+
+    r = TestClient(main.app).get("/planos")
+    assert r.status_code == 200
+    for trecho in ("5 perguntas por mês", "R$ 29,90", "7 dias", "CANCELAR ASSINATURA", "Asaas"):
+        assert trecho in r.text

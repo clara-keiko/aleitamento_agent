@@ -28,6 +28,8 @@ BASES = {
     "producao": "https://api.asaas.com/v3",
 }
 EVENTOS_DE_PAGAMENTO = {"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"}
+# Direito de arrependimento (CDC art. 49): contado do pagamento.
+ARREPENDIMENTO = dt.timedelta(days=7)
 TOLERANCIA = dt.timedelta(days=3)
 TIMEOUT = 20
 
@@ -90,6 +92,13 @@ class Asaas:
                               headers=self._cabecalhos, timeout=TIMEOUT)
         return self._verificar(resposta, "criar link")
 
+    def reembolsar(self, pagamento_id: str) -> None:
+        """Devolução integral pelo mesmo meio do pagamento."""
+        resposta = self._post(f"{self.base}/payments/{pagamento_id}/refund",
+                              json={"description": "Arrependimento em 7 dias (LactAI Plus)"},
+                              headers=self._cabecalhos, timeout=TIMEOUT)
+        self._verificar(resposta, "reembolsar")
+
     def cancelar_assinatura(self, assinatura_id: str) -> None:
         resposta = self._delete(f"{self.base}/subscriptions/{assinatura_id}",
                                 headers=self._cabecalhos, timeout=TIMEOUT)
@@ -149,8 +158,8 @@ def mensagem_link(url: str, settings) -> str:
         "• Modo família: até 3 pessoas dividem o plano e o histórico do bebê\n\n"
         f"Para assinar, toque no link e escolha Pix, cartão ou boleto:\n{url}\n\n"
         "Assim que o pagamento for confirmado, eu te aviso aqui. Para cancelar "
-        "quando quiser: *CANCELAR ASSINATURA*. Nos primeiros 7 dias, você pode "
-        "pedir o dinheiro de volta.\n\n"
+        "quando quiser: *CANCELAR ASSINATURA*. Nos primeiros 7 dias, o mesmo "
+        "comando devolve o dinheiro, na hora.\n\n"
         f"Renovação, cancelamento e reembolso, em detalhes: {settings.url_planos}"
     )
 
@@ -166,7 +175,9 @@ def mensagem_ativado(pago_ate: dt.date, settings) -> str:
     return (
         f"Pagamento confirmado! ✅ Seu *LactAI Plus* está ativo: "
         f"{settings.limite_mensal_assinante} perguntas por mês. Próxima renovação "
-        f"até {pago_ate:%d/%m/%Y}. Obrigada! 💛"
+        f"até {pago_ate:%d/%m/%Y}. Obrigada! 💛\n\n"
+        "Mudou de ideia? Nos próximos 7 dias, mande *CANCELAR ASSINATURA* e eu "
+        "devolvo o dinheiro na hora."
     )
 
 
@@ -175,6 +186,46 @@ MENSAGEM_INDISPONIVEL = (
     "minutos ou escreva para clara@watanabeaitech.com."
 )
 MENSAGEM_SEM_ASSINATURA = "Você não tem assinatura ativa para cancelar."
+
+
+def _reais(valor: float | None) -> str:
+    return f"R$ {valor:.2f}".replace(".", ",") if valor else "o valor pago"
+
+
+def mensagem_opcoes_de_cancelamento(pagamento: dict, pago_ate: dt.date | None, agora) -> str:
+    dias = max((agora - pagamento["em"]).days, 0)
+    quando = "hoje" if dias == 0 else f"há {dias} dia{'s' if dias > 1 else ''}"
+    ate = f" (o Plus continua até {pago_ate:%d/%m})" if pago_ate else ""
+    return (
+        f"Você pagou o LactAI Plus {quando}, então ainda pode desistir e "
+        "receber o dinheiro de volta.\n\n*O que você prefere?*\n"
+        f"1 – Cancelar e receber {_reais(pagamento['valor'])} de volta (o Plus termina agora)\n"
+        f"2 – Só cancelar a renovação{ate}"
+    )
+
+
+PRAZOS_DE_DEVOLUCAO = {
+    "PIX": "O Pix volta para a conta que pagou, normalmente em poucos minutos.",
+    "CREDIT_CARD": "O estorno aparece na fatura do cartão em até 2 faturas, conforme o banco.",
+}
+
+
+def mensagem_reembolsada(pagamento: dict) -> str:
+    prazo = PRAZOS_DE_DEVOLUCAO.get(
+        pagamento["forma"] or "", "O valor volta pelo mesmo meio do pagamento."
+    )
+    return (
+        f"Pronto: cancelei a assinatura e devolvi {_reais(pagamento['valor'])}. ✅ "
+        f"{prazo}\n\nVocê volta ao plano gratuito agora, sem perder nada do que "
+        "está guardado. 💛"
+    )
+
+
+MENSAGEM_REEMBOLSO_FALHOU = (
+    "Cancelei a renovação, mas não consegui fazer a devolução automática. 🙈 "
+    "Não se preocupe: seu direito ao reembolso está garantido. Escreva para "
+    "clara@watanabeaitech.com com o seu número de WhatsApp e devolvemos o valor."
+)
 
 
 def mensagem_cancelada(pago_ate: dt.date | None) -> str:
@@ -226,6 +277,38 @@ class Cobranca:
             log.info("asaas: link de pagamento criado")
         return mensagem_link(url, self.settings)
 
+    def reembolsavel(self, numero: str, agora: dt.datetime) -> dict | None:
+        """O pagamento que ainda pode ser devolvido, se a pessoa tem uma
+        assinatura própria ativa no Asaas."""
+        if not self.memoria.assinatura_asaas(numero):
+            return None
+        return self.memoria.pagamento_reembolsavel(numero, agora - ARREPENDIMENTO)
+
+    def opcoes_de_cancelamento(self, numero: str, pagamento: dict, agora) -> str:
+        atual = self.memoria.assinatura(numero)
+        return mensagem_opcoes_de_cancelamento(
+            pagamento, atual["pago_ate"] if atual else None, agora
+        )
+
+    def cancelar_e_reembolsar(self, numero: str, pagamento: dict, hoje: dt.date) -> str:
+        assinatura_id = self.memoria.assinatura_asaas(numero)
+        if assinatura_id:
+            try:
+                self.asaas.cancelar_assinatura(assinatura_id)
+                self.memoria.esquecer_assinatura_asaas(assinatura_id)
+            except (ErroDoAsaas, requests.RequestException) as exc:
+                log.error("asaas: não consegui cancelar antes do reembolso: %s", exc)
+                return MENSAGEM_INDISPONIVEL.replace("gerar o link de pagamento", "cancelar")
+        try:
+            self.asaas.reembolsar(pagamento["pagamento_id"])
+        except (ErroDoAsaas, requests.RequestException) as exc:
+            # Boleto não tem devolução automática no Asaas; e a API pode falhar.
+            log.error("asaas: reembolso automático falhou: %s", exc)
+            return MENSAGEM_REEMBOLSO_FALHOU
+        self.memoria.registrar_reembolso(numero, pagamento["pagamento_id"], hoje)
+        log.info("asaas: reembolso feito pelo WhatsApp")
+        return mensagem_reembolsada(pagamento)
+
     def cancelar(self, numero: str) -> str:
         assinatura_id = self.memoria.assinatura_asaas(numero)
         if not assinatura_id:
@@ -270,7 +353,8 @@ class Cobranca:
         vencimento = _data(pagamento.get("dueDate")) or hoje
         pago_ate = mais_um_mes(max(vencimento, hoje)) + TOLERANCIA
         resultado = self.memoria.aplicar_pagamento(
-            pagamento_id, evento, link_id, assinatura_id, pago_ate, hoje
+            pagamento_id, evento, link_id, assinatura_id, pago_ate, hoje,
+            pagamento.get("value"), pagamento.get("billingType"),
         )
         log.info("asaas: %s %s (%s)", evento, pagamento_id, resultado["status"])
         # Só a primeira ativação vira mensagem: renovação mensal cai fora da

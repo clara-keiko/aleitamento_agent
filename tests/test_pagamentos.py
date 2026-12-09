@@ -38,6 +38,8 @@ class AsaasFalso:
         self.chamadas = []
         self.webhooks = []
         self.chaves_pix = []
+        self.reembolsos = []
+        self.reembolso_falha = False
         self.falhar = False
 
     def post(self, url, json=None, headers=None, timeout=None):
@@ -50,6 +52,11 @@ class AsaasFalso:
         if url.endswith("/pix/addressKeys"):
             self.chaves_pix.append({"id": "chave_1", "type": json["type"], "status": "ACTIVE"})
             return Resposta(200, self.chaves_pix[-1])
+        if url.endswith("/refund"):
+            if self.reembolso_falha:
+                return Resposta(400, {"errors": [{"description": "boleto"}]})
+            self.reembolsos.append(url.split("/payments/")[1].split("/")[0])
+            return Resposta(200, {"status": "REFUNDED"})
         if url.endswith("/webhooks"):
             self.webhooks.append(json)
             return Resposta(200, {"id": "wh_1"})
@@ -90,10 +97,11 @@ def cobranca(memoria, falso):
 
 
 def aviso(evento="PAYMENT_CONFIRMED", pagamento="pay_1", link="lnk_1",
-          assinatura="sub_1", vencimento="2026-11-27"):
+          assinatura="sub_1", vencimento="2026-11-27", forma="PIX"):
     return {"id": f"evt_{pagamento}_{evento}", "event": evento, "payment": {
         "id": pagamento, "paymentLink": link, "subscription": assinatura,
         "dueDate": vencimento, "value": 29.9, "status": "CONFIRMED",
+        "billingType": forma,
     }}
 
 
@@ -257,7 +265,58 @@ class TestComandos:
         dizer(pipeline, "assinar")
         pipeline.cobranca.processar_aviso(aviso(), HOJE)
         assert dizer(pipeline, "Cancelar assinatura") == "cancelar_assinatura"
+        assert "O que você prefere?" in channel.sent[-1][1]
+        assert memoria.decisao(NUMERO) is None
+
+    def test_nos_7_dias_pergunta_e_1_devolve_na_hora(self, memoria, falso):
+        pipeline, channel, _ = montar(memoria, falso)
+        dizer(pipeline, "assinar")
+        pipeline.cobranca.processar_aviso(aviso(), HOJE)
+        assert dizer(pipeline, "CANCELAR ASSINATURA") == "cancelar_assinatura"
+        opcoes = channel.sent[-1][1]
+        assert "1 – Cancelar e receber R$ 29,90 de volta" in opcoes
+        assert "2 – Só cancelar a renovação" in opcoes
+        assert not falso.reembolsos  # nada feito antes da escolha
+        assert dizer(pipeline, "1") == "reembolsado"
+        assert falso.reembolsos == ["pay_1"]
+        assert any(c[0] == "DELETE" for c in falso.chamadas)
+        assert "devolvi R$ 29,90" in channel.sent[-1][1] and "Pix" in channel.sent[-1][1]
+        assert memoria.assinatura(NUMERO)["pago_ate"] < HOJE
+        # Já devolvido: não oferece de novo.
+        assert pipeline.cobranca.reembolsavel(NUMERO, AGORA) is None
+
+    def test_2_so_cancela_a_renovacao(self, memoria, falso):
+        pipeline, channel, _ = montar(memoria, falso)
+        dizer(pipeline, "assinar")
+        pipeline.cobranca.processar_aviso(aviso(), HOJE)
+        dizer(pipeline, "cancelar assinatura")
+        assert dizer(pipeline, "2") == "cancelar_assinatura"
+        assert not falso.reembolsos
         assert "cancelei a renovação" in channel.sent[-1][1]
+        assert memoria.assinatura(NUMERO)["pago_ate"] == dt.date(2026, 12, 30)
+
+    def test_renovacao_nao_e_reembolsavel(self, memoria, falso, cobranca):
+        cobranca.assinar(NUMERO, HOJE)
+        cobranca.processar_aviso(aviso(), HOJE)
+        memoria.registrar_reembolso(NUMERO, "pay_1", HOJE + dt.timedelta(days=40))
+        cobranca.processar_aviso(aviso(pagamento="pay_2", link=None), HOJE)
+        assert cobranca.reembolsavel(NUMERO, AGORA) is None
+
+    def test_depois_de_7_dias_cancela_direto(self, memoria, falso, cobranca):
+        cobranca.assinar(NUMERO, HOJE)
+        cobranca.processar_aviso(aviso(), HOJE)
+        daqui_a_8_dias = dt.datetime.now(dt.UTC) + dt.timedelta(days=8)
+        assert cobranca.reembolsavel(NUMERO, daqui_a_8_dias) is None
+
+    def test_reembolso_que_falha_cancela_e_orienta(self, memoria, falso):
+        pipeline, channel, _ = montar(memoria, falso)
+        falso.reembolso_falha = True
+        dizer(pipeline, "assinar")
+        pipeline.cobranca.processar_aviso(aviso(forma="BOLETO"), HOJE)
+        dizer(pipeline, "cancelar assinatura")
+        dizer(pipeline, "1")
+        assert "seu direito ao reembolso está garantido" in channel.sent[-1][1]
+        assert any(c[0] == "DELETE" for c in falso.chamadas)
 
     def test_apagar_tudo_cancela_a_cobranca(self, memoria, falso):
         pipeline, _, _ = montar(memoria, falso)

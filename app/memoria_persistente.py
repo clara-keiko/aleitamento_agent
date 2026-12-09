@@ -575,6 +575,7 @@ class MemoriaPersistente:
     def aplicar_pagamento(
         self, pagamento_id: str, evento: str, link_id: str | None,
         assinatura_id: str | None, pago_ate: dt.date, hoje: dt.date,
+        valor: float | None = None, forma: str | None = None,
     ) -> dict:
         """Um pagamento confirmado estende o LactAI Plus, uma vez só.
 
@@ -586,23 +587,25 @@ class MemoriaPersistente:
             dono = self._dono_do_pagamento(con, link_id, assinatura_id)
             if dono is None:
                 return {"status": "desconhecido"}
+            link, chave, telefone = dono
+            atual = con.execute(
+                "SELECT inicio, pago_ate FROM assinaturas WHERE telefone_hash = %s", (chave,),
+            ).fetchone()
+            vigente = atual is not None and atual[1] >= hoje
             novo = con.execute(
-                "INSERT INTO pagamentos_processados (pagamento_id, evento) VALUES (%s, %s)"
+                "INSERT INTO pagamentos_processados"
+                " (pagamento_id, evento, telefone_hash, valor, forma, primeiro)"
+                " VALUES (%s, %s, %s, %s, %s, %s)"
                 " ON CONFLICT (pagamento_id) DO NOTHING RETURNING pagamento_id",
-                (pagamento_id, evento),
+                (pagamento_id, evento, chave, valor, forma, not vigente),
             ).fetchone()
             if novo is None:
                 return {"status": "repetido"}
-            link, chave, telefone = dono
             if assinatura_id:
                 con.execute(
                     "UPDATE links_de_pagamento SET assinatura_asaas = %s WHERE link_id = %s",
                     (assinatura_id, link),
                 )
-            atual = con.execute(
-                "SELECT inicio, pago_ate FROM assinaturas WHERE telefone_hash = %s", (chave,),
-            ).fetchone()
-            vigente = atual is not None and atual[1] >= hoje
             inicio = atual[0] if vigente else hoje
             ate = max(pago_ate, atual[1]) if vigente else pago_ate
             con.execute(
@@ -618,6 +621,34 @@ class MemoriaPersistente:
             "pago_ate": ate,
             "primeiro": not vigente,
         }
+
+    def pagamento_reembolsavel(self, numero: str, desde: dt.datetime) -> dict | None:
+        """O pagamento que abriu a assinatura, se foi depois de `desde` (os 7
+        dias de arrependimento) e ainda não foi devolvido."""
+        with self._conectar() as con:
+            linha = con.execute(
+                "SELECT pagamento_id, valor, forma, processado_em FROM pagamentos_processados"
+                " WHERE telefone_hash = %s AND primeiro AND reembolsado_em IS NULL"
+                " AND processado_em >= %s ORDER BY processado_em DESC LIMIT 1",
+                (_chave(numero), desde),
+            ).fetchone()
+        if linha is None:
+            return None
+        return {"pagamento_id": linha[0], "valor": float(linha[1]) if linha[1] is not None else None,
+                "forma": linha[2], "em": linha[3]}
+
+    def registrar_reembolso(self, numero: str, pagamento_id: str, hoje: dt.date) -> None:
+        """Devolvido: o Plus termina hoje."""
+        with self._conectar() as con, con.transaction():
+            con.execute(
+                "UPDATE pagamentos_processados SET reembolsado_em = now() WHERE pagamento_id = %s",
+                (pagamento_id,),
+            )
+            con.execute(
+                "UPDATE assinaturas SET pago_ate = %s, atualizado_em = now()"
+                " WHERE telefone_hash = %s",
+                (hoje - dt.timedelta(days=1), _chave(numero)),
+            )
 
     def estornar_pagamento(
         self, pagamento_id: str, link_id: str | None, assinatura_id: str | None, hoje: dt.date,
@@ -732,6 +763,10 @@ class MemoriaPersistente:
             con.execute("DELETE FROM uso_do_modelo WHERE telefone_hash = %s", (chave,))
             # O telefone cifrado do link de pagamento também é dado pessoal.
             con.execute("DELETE FROM links_de_pagamento WHERE telefone_hash = %s", (chave,))
+            con.execute(
+                "UPDATE pagamentos_processados SET telefone_hash = NULL WHERE telefone_hash = %s",
+                (chave,),
+            )
             # Titular apagando desfaz a família; membro apagando sai dela.
             con.execute("DELETE FROM familias WHERE titular_hash = %s", (chave,))
             con.execute("DELETE FROM membros_da_familia WHERE telefone_hash = %s", (chave,))

@@ -30,8 +30,8 @@ Como assinar:
 4. A mensalidade renova todo mês: no cartão, automaticamente; no Pix ou boleto, a nova cobrança chega por e-mail.
 
 Cancelamento e reembolso:
-- Cancele quando quiser mandando CANCELAR ASSINATURA. Sem multa e sem fidelidade; o mês pago continua valendo até o fim.
-- Desistiu nos primeiros 7 dias depois do pagamento? Devolvemos o valor integral. É só escrever para clara@watanabeaitech.com.
+- Cancele quando quiser mandando CANCELAR ASSINATURA no WhatsApp. Sem multa e sem fidelidade; o mês pago continua valendo até o fim.
+- Desistiu nos primeiros 7 dias depois do pagamento? O mesmo comando devolve o valor integral na hora.
 
 Todos os detalhes sobre pagamento, renovação, cancelamento e reembolso: https://aleitamento-agent-cmb6.onrender.com/planos
 

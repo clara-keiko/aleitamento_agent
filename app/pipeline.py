@@ -114,6 +114,8 @@ class MessagePipeline:
         self._lembretes_pendentes: set[str] = set()
         # Dado solto esperando "1": número -> (tipo, valor, bebê, quando).
         self._atualizacoes_pendentes: dict[str, tuple] = {}
+        # Cancelamento nos 7 dias esperando 1 ou 2: número -> (pagamento, quando).
+        self._cancelamentos_pendentes: dict[str, tuple] = {}
         # Pedidos de exclusão esperando CONFIRMAR: número -> quando pediu.
         self._exclusoes_pendentes: dict[str, float] = {}
 
@@ -587,6 +589,25 @@ class MessagePipeline:
                 self.channel.send_text(sender, caderneta.mensagem_anotadas(*anotadas))
                 return "vacinas_anotadas"
 
+        # Escolha no cancelamento dentro dos 7 dias: 1 devolve, 2 só cancela.
+        cancelamento = self._cancelamentos_pendentes.get(sender)
+        if cancelamento and time.monotonic() - cancelamento[1] < CONFIRMACAO_VALE_S:
+            escolha = guardrails.normalize(text).strip(" .!")
+            if escolha in ("1", "2"):
+                self._cancelamentos_pendentes.pop(sender, None)
+                try:
+                    if escolha == "1":
+                        resposta = self.cobranca.cancelar_e_reembolsar(
+                            sender, cancelamento[0], self.questionario._hoje()
+                        )
+                    else:
+                        resposta = self.cobranca.cancelar(sender)
+                except Exception as exc:  # noqa: BLE001
+                    log.error("cancelamento falhou: %s", exc)
+                    resposta = fallback_message()
+                self.channel.send_text(sender, resposta)
+                return "reembolsado" if escolha == "1" else "cancelar_assinatura"
+
         # Resposta à confirmação de um dado dito de passagem.
         atualizacao = self._atualizacoes_pendentes.get(sender)
         if atualizacao and time.monotonic() - atualizacao[3] < CONFIRMACAO_VALE_S:
@@ -679,8 +700,16 @@ class MessagePipeline:
             return "assinar"
 
         if self._cobranca_ligada and guardrails.is_cancel_subscription_command(text):
+            agora = self.questionario._agora()
             try:
-                resposta = self.cobranca.cancelar(sender)
+                # Nos 7 dias de arrependimento, a pessoa escolhe: dinheiro de
+                # volta ou só parar a renovação. Fora deles, cancela direto.
+                pagamento = self.cobranca.reembolsavel(sender, agora)
+                if pagamento:
+                    self._cancelamentos_pendentes[sender] = (pagamento, time.monotonic())
+                    resposta = self.cobranca.opcoes_de_cancelamento(sender, pagamento, agora)
+                else:
+                    resposta = self.cobranca.cancelar(sender)
             except Exception as exc:  # noqa: BLE001
                 log.error("cancelar assinatura falhou: %s", exc)
                 resposta = fallback_message()

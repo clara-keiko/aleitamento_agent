@@ -118,6 +118,22 @@ class Asaas:
         return "criado"
 
 
+def garantir_chave_pix(asaas: "Asaas") -> str:
+    """Sem chave Pix cadastrada, o Asaas não oferece Pix na página de
+    pagamento. Cria uma chave aleatória (EVP), a única que a API permite,
+    se a conta ainda não tiver nenhuma ativa. A conta precisa estar aprovada
+    (documentos e prova de vida); se não estiver, o Asaas recusa e o motivo
+    vai para o log."""
+    resposta = asaas._get(f"{asaas.base}/pix/addressKeys", params={"status": "ACTIVE"},
+                          headers=asaas._cabecalhos, timeout=TIMEOUT)
+    if asaas._verificar(resposta, "listar chaves Pix").get("data"):
+        return "ja_existia"
+    resposta = asaas._post(f"{asaas.base}/pix/addressKeys", json={"type": "EVP"},
+                           headers=asaas._cabecalhos, timeout=TIMEOUT)
+    asaas._verificar(resposta, "criar chave Pix")
+    return "criada"
+
+
 def token_valido(recebido: str | None, esperado: str) -> bool:
     return bool(esperado) and bool(recebido) and hmac.compare_digest(recebido, esperado)
 

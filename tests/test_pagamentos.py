@@ -37,6 +37,7 @@ class AsaasFalso:
     def __init__(self):
         self.chamadas = []
         self.webhooks = []
+        self.chaves_pix = []
         self.falhar = False
 
     def post(self, url, json=None, headers=None, timeout=None):
@@ -46,13 +47,18 @@ class AsaasFalso:
         if url.endswith("/paymentLinks"):
             n = sum(1 for c in self.chamadas if c[1].endswith("/paymentLinks"))
             return Resposta(200, {"id": f"lnk_{n}", "url": f"https://sandbox.asaas.com/c/lnk_{n}"})
+        if url.endswith("/pix/addressKeys"):
+            self.chaves_pix.append({"id": "chave_1", "type": json["type"], "status": "ACTIVE"})
+            return Resposta(200, self.chaves_pix[-1])
         if url.endswith("/webhooks"):
             self.webhooks.append(json)
             return Resposta(200, {"id": "wh_1"})
         return Resposta(404, {})
 
-    def get(self, url, headers=None, timeout=None):
-        self.chamadas.append(("GET", url, None, headers))
+    def get(self, url, headers=None, timeout=None, params=None):
+        self.chamadas.append(("GET", url, params, headers))
+        if url.endswith("/pix/addressKeys"):
+            return Resposta(200, {"data": list(self.chaves_pix)})
         return Resposta(200, {"data": [{"url": w["url"]} for w in self.webhooks]})
 
     def delete(self, url, headers=None, timeout=None):
@@ -304,3 +310,15 @@ class TestRota:
         assert r.status_code == 200
         assert memoria.assinatura(NUMERO)["plano"] == "plus"
         assert enviados and enviados[0][0] == NUMERO
+
+
+class TestChavePix:
+    def test_cria_chave_aleatoria_uma_vez(self, cobranca, falso):
+        assert pagamentos.garantir_chave_pix(cobranca.asaas) == "criada"
+        assert pagamentos.garantir_chave_pix(cobranca.asaas) == "ja_existia"
+        assert falso.chaves_pix == [{"id": "chave_1", "type": "EVP", "status": "ACTIVE"}]
+
+    def test_conta_nao_aprovada_vira_erro(self, cobranca, falso):
+        falso.falhar = True
+        with pytest.raises(pagamentos.ErroDoAsaas):
+            pagamentos.garantir_chave_pix(cobranca.asaas)

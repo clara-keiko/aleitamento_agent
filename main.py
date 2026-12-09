@@ -33,7 +33,7 @@ from app.lembretes import LembretesDeVacina
 from app.llm import AssistantEngine
 from app.logging_utils import configure_logging, get_logger
 from app.memoria_persistente import MemoriaPersistente
-from app.pagamentos import Cobranca, token_valido
+from app.pagamentos import Cobranca, garantir_chave_pix, token_valido
 from app.pagamentos import ambiente as ambiente_asaas
 from app.piloto import (
     AUTORIZADO,
@@ -236,6 +236,10 @@ def _registrar_aviso_do_asaas() -> None:
         log.info("asaas (%s): aviso de pagamentos %s", ambiente_asaas(settings), resultado)
     except Exception as exc:  # noqa: BLE001
         log.error("asaas: não consegui cadastrar o aviso de pagamentos: %s", exc)
+    try:
+        log.info("asaas: chave Pix %s", garantir_chave_pix(cobranca.asaas))
+    except Exception as exc:  # noqa: BLE001
+        log.error("asaas: sem chave Pix, a página de pagamento não oferece Pix: %s", exc)
 
 
 if cobranca.ligada and settings.asaas_webhook_token and settings.url_publica:

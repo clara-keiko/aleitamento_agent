@@ -121,7 +121,7 @@ def _status_payload() -> dict:
     return {
         "status": "ok" if not missing else "degraded",
         "provider": settings.provider,
-        "model": settings.openai_model,
+        "model": engine.modelo,
         "audio": settings.enable_audio,
         "signature_required": settings.require_signature,
         # Separados de propósito: o protótipo web funciona sem as credenciais
@@ -175,6 +175,14 @@ else:
 atualizador_do_calendario = TarefaPeriodica(
     "calendario-sus", engine.calendario_sus.atualizar, intervalo_s=24 * 3600
 )
+
+
+@app.on_event("startup")
+def _escolher_modelo() -> None:
+    # Confere na subida se o modelo configurado ainda existe na OpenAI; se
+    # não, passa para a primeira reserva disponível (ver app/llm.py).
+    if settings.web_ready and settings.checar_modelo_na_subida:
+        threading.Thread(target=engine.escolher_modelo, daemon=True).start()
 
 
 @app.on_event("startup")

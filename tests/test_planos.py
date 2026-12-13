@@ -227,3 +227,10 @@ def test_pagina_de_planos_e_publica():
     assert r.status_code == 200
     for trecho in ("5 perguntas por mês", "R$ 29,90", "7 dias", "CANCELAR ASSINATURA", "Asaas"):
         assert trecho in r.text
+
+
+def test_falha_sem_token_nao_conta_no_limite(memoria):
+    pipeline, _, engine = montar(memoria)
+    engine.answer_value = Answer(text="", grounded=False, error=True)
+    assert perguntar(pipeline) == "erro_modelo"
+    assert memoria.usos_entre(NUMERO, AGORA - dt.timedelta(days=1), AGORA + dt.timedelta(days=1)) == 0

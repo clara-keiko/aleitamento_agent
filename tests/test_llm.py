@@ -6,6 +6,8 @@ raciocina antes de responder, e os tokens de raciocínio entram no mesmo
 ele gasta a cota pensando e devolve vazio.
 """
 
+import pytest
+
 from app.config import Settings
 from app.llm import (
     MAX_OUTPUT_PADRAO,
@@ -227,3 +229,62 @@ class TestFonteNaResposta:
 
         assert 'não responda "sim", "pode"' in SYSTEM_PROMPT
         assert "Não ofereça fazer nada além de responder" in SYSTEM_PROMPT
+
+
+class TestModeloDesativado:
+    """gpt-5-mini saiu do ar em 11/12/2026 e toda pergunta falhou: o serviço
+    precisa trocar de modelo sozinho."""
+
+    class _Erro(Exception):
+        code = "model_not_found"
+
+    def _motor(self, disponiveis, desativados):
+        from types import SimpleNamespace
+
+        from app.llm import AssistantEngine
+
+        chamadas = []
+
+        class Responses:
+            def create(_, **p):
+                chamadas.append(p)
+                if p["model"] in desativados:
+                    raise TestModeloDesativado._Erro(f"The model `{p['model']}` has been deprecated")
+                return SimpleNamespace(output_text="ok", model=p["model"])
+
+        cliente = SimpleNamespace(
+            responses=Responses(),
+            models=SimpleNamespace(list=lambda: [SimpleNamespace(id=m) for m in disponiveis]),
+        )
+        motor = AssistantEngine(Settings(
+            openai_api_key="k", vector_store_id="vs", openai_model="gpt-5-mini",
+            openai_modelos_reserva=["gpt-5.4-mini", "gpt-4.1-mini"],
+        ))
+        motor._client = cliente
+        return motor, chamadas
+
+    def test_troca_para_a_reserva_e_tenta_de_novo(self):
+        motor, chamadas = self._motor(["gpt-5.4-mini", "gpt-4.1-mini"], {"gpt-5-mini"})
+        resposta = motor.criar_resposta({"input": "oi", "reasoning": {"effort": "low"}})
+        assert resposta.model == "gpt-5.4-mini"
+        assert [c["model"] for c in chamadas] == ["gpt-5-mini", "gpt-5.4-mini"]
+        assert motor.modelo == "gpt-5.4-mini"
+        # Próximas chamadas já vão direto para a reserva.
+        motor.criar_resposta({"input": "oi"})
+        assert chamadas[-1]["model"] == "gpt-5.4-mini"
+
+    def test_reserva_sem_raciocinio_nao_recebe_reasoning(self):
+        motor, chamadas = self._motor(["gpt-4.1-mini"], {"gpt-5-mini"})
+        motor.criar_resposta({"input": "oi", "reasoning": {"effort": "low"}})
+        assert chamadas[-1]["model"] == "gpt-4.1-mini"
+        assert "reasoning" not in chamadas[-1]
+
+    def test_sem_reserva_disponivel_propaga_o_erro(self):
+        motor, _ = self._motor(["outro"], {"gpt-5-mini"})
+        with pytest.raises(TestModeloDesativado._Erro):
+            motor.criar_resposta({"input": "oi"})
+
+    def test_answer_com_modelo_desativado_vira_resposta_normal(self):
+        motor, _ = self._motor(["gpt-5.4-mini"], {"gpt-5-mini"})
+        resposta = motor.answer("como melhorar a pega?")
+        assert resposta.text == "ok" and not resposta.error

@@ -96,7 +96,7 @@ def _data(texto: str | None) -> dt.date | None:
 def ler_caderneta(engine, imagem: bytes, mime: str) -> LeituraCaderneta:
     url = f"data:{mime or 'image/jpeg'};base64,{base64.b64encode(imagem).decode()}"
     parametros = {
-        "model": engine.settings.openai_model,
+        "model": engine.modelo,
         "input": [
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": [
@@ -113,7 +113,7 @@ def ler_caderneta(engine, imagem: bytes, mime: str) -> LeituraCaderneta:
         parametros["reasoning"] = {"effort": engine.settings.reasoning_effort}
 
     try:
-        resposta = engine.client.responses.create(**parametros)
+        resposta = engine.criar_resposta(parametros)
         dados = json.loads(getattr(resposta, "output_text", "") or "{}")
     except (OpenAIError, ValueError) as exc:
         log.error("falha ao ler a caderneta: %s", exc)

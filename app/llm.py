@@ -121,7 +121,12 @@ AUDIO_BYTES_PER_SECOND = 16_000
 OPENAI_AUDIO_LIMIT_BYTES = 25 * 1024 * 1024
 
 # Famílias que raciocinam antes de responder.
-REASONING_PREFIXES = ("gpt-5", "o1", "o3", "o4")
+REASONING_PREFIXES = ("gpt-5", "gpt-6", "o1", "o3", "o4")
+
+
+def modelo_desativado(exc: Exception) -> bool:
+    """A OpenAI tirou o modelo do ar (ou a conta não tem acesso a ele)."""
+    return getattr(exc, "code", None) == "model_not_found" or "model_not_found" in str(exc)
 
 # Teto de saída. Nos modelos de raciocínio o `max_output_tokens` cobre também
 # os tokens de raciocínio, que não aparecem para o usuário — com o teto de um
@@ -175,9 +180,62 @@ class AssistantEngine:
     # ------------------------------------------------------------------
     # Texto
     # ------------------------------------------------------------------
+    _modelo: str | None = None
+
+    @property
+    def modelo(self) -> str:
+        return self._modelo or self.settings.openai_model
+
+    def escolher_modelo(self) -> str:
+        """O primeiro da lista de preferência (principal e reservas) que a
+        conta da OpenAI tem disponível agora."""
+        candidatos = [self.settings.openai_model] + [
+            m for m in self.settings.openai_modelos_reserva if m != self.settings.openai_model
+        ]
+        try:
+            disponiveis = {m.id for m in self.client.models.list()}
+        except Exception as exc:  # noqa: BLE001
+            log.error("não consegui listar os modelos da OpenAI: %s", exc)
+            return self.modelo
+        for candidato in candidatos:
+            if candidato in disponiveis:
+                if candidato != self.modelo:
+                    log.warning("modelo da OpenAI: usando %s (antes: %s)", candidato, self.modelo)
+                self._modelo = candidato
+                return candidato
+        texto = sorted(m for m in disponiveis if m.startswith(("gpt", "o")))
+        log.error(
+            "nenhum modelo da lista (%s) está disponível; a conta tem: %s",
+            ", ".join(candidatos), ", ".join(texto),
+        )
+        return self.modelo
+
+    def criar_resposta(self, parametros: dict):
+        """responses.create com o modelo atual; se a OpenAI disser que ele
+        foi desativado, escolhe outro e tenta de novo, uma vez."""
+        parametros["model"] = self.modelo
+        self._ajustar_raciocinio(parametros)
+        try:
+            return self.client.responses.create(**parametros)
+        except Exception as exc:  # noqa: BLE001
+            if not modelo_desativado(exc):
+                raise
+            anterior = parametros["model"]
+            if self.escolher_modelo() == anterior:
+                raise
+            parametros["model"] = self.modelo
+            self._ajustar_raciocinio(parametros)
+            return self.client.responses.create(**parametros)
+
+    def _ajustar_raciocinio(self, parametros: dict) -> None:
+        if self.raciocina:
+            parametros["reasoning"] = {"effort": self.settings.reasoning_effort}
+        else:
+            parametros.pop("reasoning", None)
+
     @property
     def raciocina(self) -> bool:
-        return is_reasoning_model(self.settings.openai_model)
+        return is_reasoning_model(self.modelo)
 
     @property
     def teto_de_saida(self) -> int:
@@ -192,7 +250,7 @@ class AssistantEngine:
         messages.append({"role": "user", "content": user_text})
 
         parametros = {
-            "model": self.settings.openai_model,
+            "model": self.modelo,
             "input": messages,
             "tools": [
                 {
@@ -213,7 +271,7 @@ class AssistantEngine:
             parametros["reasoning"] = {"effort": self.settings.reasoning_effort}
 
         try:
-            response = self.client.responses.create(**parametros)
+            response = self.criar_resposta(parametros)
         except OpenAIError as exc:
             log.error("erro na chamada à OpenAI: %s", exc)
             return Answer(text="", grounded=False, error=True)
@@ -233,7 +291,7 @@ class AssistantEngine:
                 "resposta truncada no teto de %d tokens (modelo=%s, raciocínio=%s). "
                 "Aumente MAX_OUTPUT_TOKENS ou reduza REASONING_EFFORT.",
                 self.teto_de_saida,
-                self.settings.openai_model,
+                self.modelo,
                 self.raciocina,
             )
 
@@ -277,7 +335,7 @@ class AssistantEngine:
         messages.extend(history or [])
         messages.append({"role": "user", "content": user_text})
         parametros = {
-            "model": self.settings.openai_model,
+            "model": self.modelo,
             "input": messages,
             "tools": [{"type": "web_search", "filters": {"allowed_domains": DOMINIOS_VACINA}}],
             "max_output_tokens": self.teto_de_saida,
@@ -285,7 +343,7 @@ class AssistantEngine:
         if self.raciocina:
             parametros["reasoning"] = {"effort": self.settings.reasoning_effort}
         try:
-            response = self.client.responses.create(**parametros)
+            response = self.criar_resposta(parametros)
         except Exception as exc:  # noqa: BLE001 - OpenAIError, rede, serialização
             log.error("erro na busca de vacina: %s", exc)
             return Answer(text="", grounded=False, error=True)

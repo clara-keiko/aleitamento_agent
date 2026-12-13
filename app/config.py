@@ -123,7 +123,20 @@ class Settings:
     # OpenAI
     openai_api_key: str = field(default_factory=lambda: _env("OPENAI_API_KEY"))
     vector_store_id: str = field(default_factory=lambda: _env("VECTOR_STORE_ID"))
-    openai_model: str = field(default_factory=lambda: _env("OPENAI_MODEL", "gpt-5-mini"))
+    openai_model: str = field(default_factory=lambda: _env("OPENAI_MODEL", "gpt-5.4-mini"))
+    # Conferir na subida se o modelo ainda existe na OpenAI (desligado nos testes).
+    checar_modelo_na_subida: bool = field(
+        default_factory=lambda: _env_bool("CHECAR_MODELO_NA_SUBIDA", True)
+    )
+    # Reservas, em ordem de preferência: se o modelo principal for desativado
+    # pela OpenAI (gpt-5-mini saiu em 11/12/2026), o serviço passa sozinho
+    # para o primeiro destes que a conta tiver.
+    openai_modelos_reserva: list[str] = field(default_factory=lambda: [
+        m.strip() for m in _env(
+            "OPENAI_MODELOS_RESERVA",
+            "gpt-5.4-mini,gpt-5.6-terra,gpt-6.1-terra,gpt-5.4,gpt-4.1-mini",
+        ).split(",") if m.strip()
+    ])
     # Só se aplica a modelo de raciocínio. "low" porque a tarefa é resumir
     # trecho recuperado, não resolver problema difícil: esforço alto aqui
     # só adiciona latência e tokens.

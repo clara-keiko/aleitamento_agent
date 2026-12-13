@@ -910,6 +910,11 @@ class MessagePipeline:
 
         Resposta recusada por falta de fundamentação também gastou token.
         """
+        falhou = getattr(answer, "error", False) or getattr(answer, "erro", False)
+        if falhou and not (answer.input_tokens or answer.output_tokens):
+            # Falha antes de o modelo trabalhar (modelo fora do ar, rede): não
+            # custou nada e não pode comer o limite de perguntas da pessoa.
+            return
         custo = custo_da_resposta(
             answer.input_tokens,
             answer.output_tokens,

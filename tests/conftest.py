@@ -5,6 +5,8 @@ import os
 os.environ.setdefault("DB_PATH", ":memory:")
 # Teste não baixa o calendário do gov.br.
 os.environ.setdefault("CALENDARIO_SUS_ATIVO", "false")
+# Nem consulta a lista de modelos da OpenAI.
+os.environ.setdefault("CHECAR_MODELO_NA_SUBIDA", "false")
 
 
 import pytest  # noqa: E402

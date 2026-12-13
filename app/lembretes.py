@@ -59,8 +59,8 @@ def ha_vacina_na_idade(engine, meses: int) -> bool | None:
     if calendario is None:
         return None
     try:
-        resposta = engine.client.responses.create(
-            model=engine.settings.openai_model,
+        resposta = engine.criar_resposta(dict(
+            model=engine.modelo,
             input=[
                 {"role": "system", "content": PERGUNTA_CALENDARIO},
                 {"role": "system", "content": calendario.texto},
@@ -73,8 +73,7 @@ def ha_vacina_na_idade(engine, meses: int) -> bool | None:
                            "properties": {"ha_vacina": {"type": "boolean"}}},
             }},
             max_output_tokens=engine.teto_de_saida,
-            **({"reasoning": {"effort": "low"}} if engine.raciocina else {}),
-        )
+        ))
         return bool(json.loads(resposta.output_text)["ha_vacina"])
     except Exception as exc:  # noqa: BLE001
         log.error("lembretes: não consegui consultar o calendário: %s", exc)

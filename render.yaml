@@ -64,8 +64,11 @@ services:
         sync: false
       - key: PSEUDONYM_KEY
         generateValue: true
+      # gpt-5-mini foi desativado pela OpenAI em 11/12/2026. Se este também
+      # sair, o serviço passa sozinho para a primeira reserva disponível
+      # (OPENAI_MODELOS_RESERVA, ver app/config.py).
       - key: OPENAI_MODEL
-        value: gpt-5-mini
+        value: gpt-5.4-mini
       # gpt-5-mini raciocina antes de responder; esforço baixo mantém a
       # latência aceitável no WhatsApp.
       - key: REASONING_EFFORT

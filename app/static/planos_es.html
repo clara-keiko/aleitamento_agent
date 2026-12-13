@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planes y pago — LactAI</title>
+<style>
+:root{
+  --tinta:#1B1B1F; --papel:#FBFAF8; --suave:#5C5F66;
+  --traco:#E2DFD9; --acento:#1C5D4A; --alerta:#B2451C;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --tinta:#ECEAE5; --papel:#16181B; --suave:#9AA1A8;
+         --traco:#2C3238; --acento:#6FBFA3; --alerta:#E08256; }
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--papel); color:var(--tinta);
+  font:16px/1.65 Georgia,"Times New Roman",serif;
+  padding-block:3rem 4rem; padding-inline:1.25rem;
+}
+main{max-width:44rem; margin:0 auto}
+h1{font-size:1.9rem; line-height:1.2; margin:0 0 .4rem}
+h2{font-size:1.15rem; margin:2.5rem 0 .6rem; line-height:1.3}
+p,li{margin:0 0 .85rem}
+ul{padding-left:1.25rem}
+a{color:var(--acento)}
+.meta{color:var(--suave); font-size:.9rem; margin-bottom:2.5rem}
+.destaque{
+  border-left:3px solid var(--alerta); padding:.9rem 1.1rem;
+  background:color-mix(in srgb, var(--alerta) 7%, transparent);
+  margin:1.5rem 0; font-size:.95rem;
+}
+.identidade{
+  margin-top:3rem; padding-top:1.5rem; border-top:1px solid var(--traco);
+  font-size:.9rem; color:var(--suave);
+}
+.identidade strong{color:var(--tinta)}
+table{width:100%; border-collapse:collapse; margin:1rem 0 1.5rem; font-size:.95rem}
+th,td{text-align:left; vertical-align:top; padding:.6rem .5rem; border-bottom:1px solid var(--traco)}
+th{font-weight:700}
+ol{padding-left:1.4rem}
+.resumo{border:1px solid var(--traco); border-radius:10px; padding:1rem 1.2rem; margin:1.5rem 0}
+</style>
+</head>
+<body>
+<main>
+<p class="meta"><a href="/planos">Português</a> · Español · <a href="/planos?idioma=en">English</a></p>
+<h1>Planes y pago</h1>
+<p class="meta">LactAI · Asistente educativo de lactancia y cuidados del bebé<br>
+Última actualización: diciembre de 2026 · Fase beta</p>
+
+<div class="resumo">
+  <p><strong>En 30 segundos:</strong></p>
+  <ul>
+    <li>Todo el mundo empieza en el <strong>plan gratuito: 5 preguntas por mes</strong>, sin tarjeta y sin registrar ningún medio de pago.</li>
+    <li>Quien quiera más se suscribe a <strong>LactAI Plus: R$ 29,90 por mes</strong> (reales brasileños), con 150 preguntas por mes.</li>
+    <li>Solo pagas si envías <strong>SUSCRIBIR</strong> por WhatsApp y completas el pago. No se cobra nada automáticamente a quien usa el plan gratuito.</li>
+    <li>Cancela cuando quieras, sin multa, enviando <strong>CANCELAR SUSCRIPCIÓN</strong>. En los primeros <strong>7 días</strong> después del pago, el mismo comando te devuelve el dinero al instante.</li>
+  </ul>
+</div>
+
+<h2>Los planes</h2>
+<table>
+  <tr><th></th><th>Gratuito</th><th>LactAI Plus</th></tr>
+  <tr><td>Precio</td><td>R$ 0</td><td>R$ 29,90 por mes</td></tr>
+  <tr><td>Preguntas</td><td>5 por mes</td><td>150 por mes (hasta 30 por día)</td></tr>
+  <tr><td>Cuándo se reinicia el conteo</td><td>Cada día 1 del mes</td><td>Cada mes, el mismo día en que te suscribiste</td></tr>
+  <tr><td>Foto de la libreta, vacunas SUS y privadas, perfil del bebé</td><td>Sí</td><td>Sí</td></tr>
+  <tr><td>Modo familia (hasta 3 personas comparten el plan y el historial del bebé)</td><td>No</td><td>Sí</td></tr>
+</table>
+<p>No hay atención humana en ningún plan: LactAI es un asistente automatizado y educativo.</p>
+
+<h2>Qué cuenta como pregunta</h2>
+<p>Cuenta cada duda que LactAI responde, incluidos los audios y la lectura de la foto de la libreta.</p>
+<p><strong>No cuentan:</strong></p>
+<ul>
+  <li>la orientación de emergencia (llamar al 192), que siempre se responde, aunque no queden preguntas;</li>
+  <li>saludos y agradecimientos (“hola”, “gracias”);</li>
+  <li>los comandos: CONSEJOS, PERFIL, MIS DATOS, MI PLAN, SUSCRIBIR, CANCELAR SUSCRIPCIÓN, FAMILIA, IDIOMA y BORRAR.</li>
+</ul>
+<p>Para ver cuántas preguntas ya usaste y cuándo se reinicia el conteo, envía <strong>MI PLAN</strong>. Cuando queden 2 preguntas, LactAI te avisa.</p>
+
+<h2>Cuando se acaban las preguntas</h2>
+<p>
+  LactAI avisa que se alcanzó el límite del mes, dice la fecha en que vuelven las
+  preguntas y muestra cómo suscribirse a Plus. No hay cobro automático: si no te
+  suscribes, las preguntas simplemente vuelven el mes siguiente, y no se pierde nada
+  de lo guardado (perfil, vacunas, historial).
+</p>
+
+<h2>Cómo suscribirte, paso a paso</h2>
+<ol>
+  <li>En el WhatsApp de LactAI, envía <strong>SUSCRIBIR</strong>.</li>
+  <li>Recibes un enlace de pago solo tuyo, de <strong>Asaas</strong>, la empresa que procesa los pagos.</li>
+  <li>Toca el enlace, revisa el valor (R$ 29,90 por mes) y elige <strong>Pix, tarjeta de crédito o boleto</strong>.</li>
+  <li>Completa nombre, CPF y correo en la página de Asaas. Esos datos quedan con Asaas; LactAI no ve tu CPF ni los datos de la tarjeta.</li>
+  <li>Paga. Cuando se confirme el pago, LactAI te envía por WhatsApp: “Pago confirmado ✅”. Pix y tarjeta se confirman en minutos; el boleto, en hasta 3 días hábiles.</li>
+</ol>
+<p>El cobro sale a nombre de <strong>Watanabe AI Tech LTDA</strong> (CNPJ 31.797.697/0001-05), la empresa responsable de LactAI.</p>
+
+<h2>Renovación mensual</h2>
+<ul>
+  <li><strong>Tarjeta de crédito:</strong> la mensualidad se cobra automáticamente en la tarjeta, cada mes, en la misma fecha.</li>
+  <li><strong>Pix o boleto:</strong> cada mes Asaas envía el nuevo cobro a tu correo antes del vencimiento. Pagas como la primera vez.</li>
+  <li>Si una mensualidad no se paga, Plus sigue 3 días más de tolerancia. Después vuelves al plan gratuito, <strong>sin multa y sin perder nada</strong> de lo guardado. Para volver a Plus, solo paga el cobro pendiente o envía SUSCRIBIR de nuevo.</li>
+</ul>
+
+<h2>Cancelación y reembolso</h2>
+<p>Todo se hace por WhatsApp, sin correo y sin espera. Envía <strong>CANCELAR SUSCRIPCIÓN</strong>.</p>
+<p><strong>En los primeros 7 días después del pago</strong> (derecho de arrepentimiento, Código de Defensa del Consumidor de Brasil, art. 49), LactAI pregunta qué prefieres:</p>
+<ol>
+  <li><strong>Cancelar y recibir el dinero de vuelta:</strong> el valor completo se devuelve al instante y vuelves al plan gratuito.</li>
+  <li><strong>Solo cancelar la renovación:</strong> Plus sigue hasta el fin del mes pagado y no se vuelve a cobrar.</li>
+</ol>
+<p><strong>Después de los 7 días</strong>, CANCELAR SUSCRIPCIÓN cancela la renovación en el momento. El mes pagado sigue valiendo hasta el final y no se devuelve en partes. No hay multa ni permanencia mínima.</p>
+<p><strong>Cómo vuelve el dinero</strong> (por el mismo medio de pago, vía Asaas):</p>
+<ul>
+  <li><strong>Pix:</strong> a la misma cuenta que pagó, normalmente en pocos minutos.</li>
+  <li><strong>Tarjeta de crédito:</strong> reembolso en el resumen de la tarjeta, que aparece en hasta 2 facturas, según el banco.</li>
+  <li><strong>Boleto:</strong> Asaas no devuelve boletos automáticamente. LactAI te avisa y la devolución se hace por Pix o transferencia a una cuenta a nombre de quien pagó.</li>
+</ul>
+<p>
+  <strong>Un cobro equivocado</strong> (doble, después de cancelar o con un valor distinto de R$ 29,90)
+  se devuelve completo, en cualquier momento: escribe a
+  <a href="mailto:clara@watanabeaitech.com?subject=Cobro%20LactAI">clara@watanabeaitech.com</a>.
+</p>
+<p>Enviar <strong>BORRAR</strong> (borrar todos tus datos) también cancela la renovación.</p>
+
+<h2>Fase beta</h2>
+<p>
+  LactAI está en fase beta: todavía estamos mejorando el servicio. Si el precio o los
+  límites cambian, avisamos por WhatsApp con <strong>30 días de anticipación</strong>.
+  Quien ya está suscrito puede cancelar antes del cambio, sin costo.
+</p>
+
+<h2>Dudas</h2>
+<p>
+  Escribe a <a href="mailto:clara@watanabeaitech.com">clara@watanabeaitech.com</a>.
+  Sobre el uso de tus datos, consulta la <a href="/privacidade?idioma=es">Política de Privacidad</a>.
+</p>
+
+<div class="destaque">
+  <strong>LactAI no es atención médica.</strong> Ofrece información educativa a partir
+  de material técnico y no reemplaza la consulta con un profesional de salud. En una
+  emergencia, llama al 192.
+</div>
+
+<div class="identidade">
+  <strong>Watanabe AI Tech LTDA</strong> · CNPJ 31.797.697/0001-05 ·
+  <a href="mailto:clara@watanabeaitech.com">clara@watanabeaitech.com</a>
+</div>
+</main>
+</body>
+</html>

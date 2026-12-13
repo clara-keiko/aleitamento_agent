@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 import psycopg
 
+from app import idioma
 from app.cripto import Cofre
 from app.logging_utils import get_logger, hash_estavel
 from app.piloto import numero_canonico
@@ -68,6 +69,9 @@ class MemoriaPersistente:
         self, numero: str, aceito: bool, evidencia: str,
         finalidade: str = MEMORIA, versao: str = VERSAO_MEMORIA,
     ) -> None:
+        # A prova do consentimento diz também em que idioma o texto foi lido.
+        if idioma.atual() != idioma.PT:
+            versao = f"{versao}-{idioma.atual()}"
         with self._conectar() as con:
             con.execute(
                 "INSERT INTO consentimentos"
@@ -672,6 +676,25 @@ class MemoriaPersistente:
             )
         return "novo"
 
+    # ------------------------------------------------------------------
+    # Idioma
+    # ------------------------------------------------------------------
+    def idioma(self, numero: str) -> str | None:
+        with self._conectar() as con:
+            linha = con.execute(
+                "SELECT idioma FROM preferencias WHERE telefone_hash = %s", (_chave(numero),)
+            ).fetchone()
+        return linha[0] if linha else None
+
+    def salvar_idioma(self, numero: str, idioma: str) -> None:
+        with self._conectar() as con:
+            con.execute(
+                "INSERT INTO preferencias (telefone_hash, idioma) VALUES (%s, %s)"
+                " ON CONFLICT (telefone_hash) DO UPDATE SET idioma = excluded.idioma,"
+                " atualizado_em = now()",
+                (_chave(numero), idioma),
+            )
+
     def contar_assinaturas_ativas(self, hoje: dt.date) -> int:
         with self._conectar() as con:
             return con.execute(
@@ -761,6 +784,7 @@ class MemoriaPersistente:
         with self._conectar() as con, con.transaction():
             con.execute("DELETE FROM cuidadores WHERE telefone_hash = %s", (chave,))
             con.execute("DELETE FROM uso_do_modelo WHERE telefone_hash = %s", (chave,))
+            con.execute("DELETE FROM preferencias WHERE telefone_hash = %s", (chave,))
             # O telefone cifrado do link de pagamento também é dado pessoal.
             con.execute("DELETE FROM links_de_pagamento WHERE telefone_hash = %s", (chave,))
             con.execute(

@@ -13,6 +13,8 @@ import calendar
 import datetime as dt
 from dataclasses import dataclass
 
+from app import idioma
+from app.idioma import N_, _
 from app.piloto import BRASILIA
 
 GRATUITO = "gratuito"
@@ -29,7 +31,7 @@ class Plano:
 
 def planos(settings) -> dict[str, Plano]:
     return {
-        GRATUITO: Plano(GRATUITO, "gratuito", settings.limite_mensal_gratuito,
+        GRATUITO: Plano(GRATUITO, N_("gratuito"), settings.limite_mensal_gratuito,
                         settings.limite_diario_gratuito),
         PLUS: Plano(PLUS, "LactAI Plus", settings.limite_mensal_assinante,
                            settings.limite_diario_assinante),
@@ -92,47 +94,51 @@ def aviso_de_planos(settings) -> str:
     ele acaba."""
     if not settings.planos_ativos:
         return ""
-    return (
-        f"*Quanto custa:* o plano gratuito tem *{settings.limite_mensal_gratuito} "
+    return _(
+        "*Quanto custa:* o plano gratuito tem *{gratis} "
         "perguntas por mês*, sem cartão e sem cobrança automática. Quem quiser "
-        f"mais pode assinar o *LactAI Plus* ({settings.preco_assinatura}/mês, "
-        f"{settings.limite_mensal_assinante} perguntas). Preços, pagamento, "
-        f"cancelamento e reembolso: {settings.url_planos}"
-    )
+        "mais pode assinar o *LactAI Plus* ({preco}/mês, "
+        "{plus} perguntas). Preços, pagamento, "
+        "cancelamento e reembolso: {planos}"
+    ).format(gratis=settings.limite_mensal_gratuito, preco=settings.preco_assinatura,
+             plus=settings.limite_mensal_assinante, planos=idioma.com_idioma(settings.url_planos))
 
 
 def _como_assinar(settings) -> str:
     if settings.asaas_api_key:
-        return (
+        return _(
             "Para assinar, mande *ASSINAR*. Como funciona o pagamento, o "
-            f"cancelamento e o reembolso: {settings.url_planos}"
-        )
+            "cancelamento e o reembolso: {planos}"
+        ).format(planos=idioma.com_idioma(settings.url_planos))
     if settings.link_assinatura:
-        return f"Para assinar: {settings.link_assinatura}"
-    return "Para assinar, escreva para clara@watanabeaitech.com."
+        return _("Para assinar: {link}").format(link=settings.link_assinatura)
+    return _("Para assinar, escreva para clara@watanabeaitech.com.")
+
+
+def _nome(plano) -> str:
+    return _(plano.rotulo) if plano.nome == GRATUITO else plano.rotulo
 
 
 def mensagem_limite_mensal(s: Situacao, settings) -> str:
-    # "do LactAI Plus", mas "do plano gratuito".
-    nome = s.plano.rotulo if s.plano.nome == PLUS else f"plano {s.plano.rotulo}"
-    texto = (
-        f"Você usou as {s.plano.mensal} perguntas do {nome} deste mês. 💛 "
-        f"Elas voltam em {s.renova_em:%d/%m}."
-    )
+    if s.plano.nome == PLUS:
+        texto = _("Você usou as {n} perguntas do LactAI Plus deste mês. 💛 Elas voltam em {data}.")
+    else:
+        texto = _("Você usou as {n} perguntas do plano gratuito deste mês. 💛 Elas voltam em {data}.")
+    texto = texto.format(n=s.plano.mensal, data=f"{s.renova_em:%d/%m}")
     if s.plano.nome == GRATUITO:
-        texto += (
-            f"\n\nCom o *LactAI Plus* ({settings.preco_assinatura}/mês), são "
-            f"{settings.limite_mensal_assinante} perguntas por mês. {_como_assinar(settings)}"
-        )
-    return texto + "\n\nEm caso de emergência com o bebê, ligue *192*."
+        texto += "\n\n" + _(
+            "Com o *LactAI Plus* ({preco}/mês), são {plus} perguntas por mês."
+        ).format(preco=settings.preco_assinatura, plus=settings.limite_mensal_assinante)
+        texto += " " + _como_assinar(settings)
+    return texto + "\n\n" + _("Em caso de emergência com o bebê, ligue *192*.")
 
 
 def mensagem_limite_diario(s: Situacao) -> str:
-    return (
-        f"Você chegou ao limite de {s.plano.diario} perguntas de hoje. A contagem "
+    return _(
+        "Você chegou ao limite de {n} perguntas de hoje. A contagem "
         "recomeça amanhã. 💛\n\nSe for uma situação urgente com o bebê, procure "
         "atendimento ou ligue *192*."
-    )
+    ).format(n=s.plano.diario)
 
 
 def aviso_de_restantes(s: Situacao) -> str:
@@ -141,20 +147,25 @@ def aviso_de_restantes(s: Situacao) -> str:
     if s.plano.nome != GRATUITO or restantes > 2:
         return ""
     if restantes <= 0:
-        return f"\n\n_Esta foi a última pergunta do plano gratuito deste mês. Elas voltam em {s.renova_em:%d/%m}._"
-    return f"\n\n_{'Resta' if restantes == 1 else 'Restam'} {restantes} pergunta{'s' if restantes > 1 else ''} do plano gratuito este mês._"
+        texto = _("Esta foi a última pergunta do plano gratuito deste mês. Elas voltam em {data}.").format(
+            data=f"{s.renova_em:%d/%m}")
+    elif restantes == 1:
+        texto = _("Resta 1 pergunta do plano gratuito este mês.")
+    else:
+        texto = _("Restam {n} perguntas do plano gratuito este mês.").format(n=restantes)
+    return f"\n\n_{texto}_"
 
 
 def mensagem_meu_plano(s: Situacao, assinatura_ligada: bool = False) -> str:
-    return (
-        f"📋 *Seu plano: {s.plano.rotulo}*\n"
-        f"• {s.usados_mes} de {s.plano.mensal} perguntas usadas neste ciclo\n"
-        f"• Renova em {s.renova_em:%d/%m/%Y}\n\n"
+    texto = _(
+        "📋 *Seu plano: {plano}*\n"
+        "• {usadas} de {total} perguntas usadas neste ciclo\n"
+        "• Renova em {data}\n\n"
         "Emergências, cumprimentos e comandos não contam."
-        + (
-            "\n\nPara assinar o LactAI Plus: *ASSINAR*."
-            if s.plano.nome == GRATUITO and assinatura_ligada else
-            "\n\nPara cancelar a renovação: *CANCELAR ASSINATURA*."
-            if s.plano.nome == PLUS and assinatura_ligada else ""
-        )
-    )
+    ).format(plano=_nome(s.plano), usadas=s.usados_mes, total=s.plano.mensal,
+             data=f"{s.renova_em:%d/%m/%Y}")
+    if assinatura_ligada and s.plano.nome == GRATUITO:
+        texto += "\n\n" + _("Para assinar o LactAI Plus: *ASSINAR*.")
+    elif assinatura_ligada and s.plano.nome == PLUS:
+        texto += "\n\n" + _("Para cancelar a renovação: *CANCELAR ASSINATURA*.")
+    return texto

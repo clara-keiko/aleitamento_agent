@@ -16,6 +16,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from app import idioma
+from app.idioma import _
+
 EMERGENCY_NOW = "EMERGENCY_NOW"
 REFER_MEDICAL_CARE = "REFER_MEDICAL_CARE"
 EDUCATIONAL_OK = "EDUCATIONAL_OK"
@@ -41,6 +44,21 @@ EMERGENCY_PATTERNS = [
     r"\b(desmaiou|inconsciente|nao acorda|desacordad\w+)\b",
     r"\bengasg\w+ (e|com) (nao|sem)\b",
     r"\bmole demais e nao responde\b",
+    # Espanhol
+    r"\bno (esta )?respira(ndo)?\b",
+    r"\bdejo de respirar\b",
+    r"\bdificultad (para|al) respirar\b",
+    r"\b(le )?falta (el )?aire\b",
+    r"\b(morado|morada|azulad[oa]|cianotic[oa])\b",
+    r"\b(se desmayo|desmayad[oa]|no despierta|no reacciona)\b",
+    r"\b(se esta ahogando|se ahoga|atragantad[oa])\b",
+    # Inglês
+    r"\b(not|isn'?t|is not|stopped) breathing\b",
+    r"\b(can'?t|cannot|trouble|difficulty|struggling to|hard to) breath\w*",
+    r"\b(seizure|seizing)\w*",
+    r"\b(turn(ed|ing)? blue|blue lips|lips are blue)\b",
+    r"\b(unconscious|unresponsive|passed out|fainted|won'?t wake( up)?)\b",
+    r"\bchoking\b",
 ]
 
 # Sinais de alerta: exigem avaliação, mas admitem dúvida educativa.
@@ -67,6 +85,31 @@ REFERRAL_PATTERNS = [
     r"\bperdendo peso\b",
     r"\bmastite\b",
     r"\bpus\b",
+    # Espanhol
+    r"\bfiebre\b",
+    r"\bno (quiere |puede )?mamar\b",
+    r"\brechaza (el pecho|mamar)\b",
+    r"\bdeshidrat\w+\b",
+    r"\b(poco|poca|sin) (pipi|orina|panales? mojados?)\b",
+    r"\bsangre en (las )?(heces|caca)\b",
+    r"\bvomita todo\b",
+    r"\b(piel|ojos) amarill\w+\b",
+    r"\bictericia\b",
+    r"\bno (esta )?(ganando|gana|sube de) peso\b",
+    r"\bbajando de peso\b",
+    r"\bmastitis\b",
+    # Inglês
+    r"\bfever\w*\b",
+    r"\b(won'?t|doesn'?t|not|refus\w+ to) (feed|nurse|breastfeed)\w*",
+    r"\brefus\w+ the breast\b",
+    r"\bdehydrat\w+\b",
+    r"\b(few|no) wet diapers?\b",
+    r"\bblood in (the |his |her )?(stool|poop)\b",
+    r"\bvomiting everything\b",
+    r"\byellow (skin|eyes)\b",
+    r"\bjaundice\w*\b",
+    r"\bnot (gaining|putting on) weight\b",
+    r"\blosing weight\b",
 ]
 
 # Marcas de relato factual ("está acontecendo agora com a gente").
@@ -80,6 +123,18 @@ REPORT_PATTERNS = [
     r"\bhoje (de manha|a noite|cedo)\b",
     r"\bdesde (ontem|hoje|essa|esta)\b",
     r"\bfaz \d+ (dias?|horas?)\b",
+    # Espanhol
+    r"\b(mi) (bebe|hijo|hija)\b",
+    r"\b(el|ella) (esta|tiene)\b",
+    r"\b(tengo|estoy con)\b",
+    r"\bdesde (ayer|hoy|esta)\b",
+    r"\bhace \d+ (dias?|horas?)\b",
+    # Inglês
+    r"\bmy (baby|son|daughter|newborn)\b",
+    r"\b(he|she) (is|has|has been)\b",
+    r"\bi (have|am|feel)\b",
+    r"\bsince (yesterday|this morning|last night)\b",
+    r"\bfor \d+ (days?|hours?)\b",
 ]
 
 # Marcas de pergunta genérica ("quero entender o assunto").
@@ -92,6 +147,17 @@ GENERAL_QUESTION_PATTERNS = [
     r"\bquais (sao|os|as)\b",
     r"\bpor que\b",
     r"\bqual a diferenca\b",
+    # Espanhol
+    r"^\s*(puedo|se puede|debo|es normal|es seguro)\b",
+    r"\bque (es|significa)\b",
+    r"\bcomo (hago|saber|prevenir)\b",
+    r"\bpor que\b",
+    # Inglês
+    r"^\s*(can|should|is it)\b",
+    r"\bis it (normal|safe|true)\b",
+    r"\bwhat (is|are|does)\b",
+    r"\bhow (do|can|to)\b",
+    r"\bwhy\b",
 ]
 
 
@@ -144,6 +210,29 @@ SOCIAL_TOKENS = [
     r"abraco",
     r"sim",
     r"nao",
+    # Espanhol
+    r"hola",
+    r"buen(os|as) (dias|tardes|noches)",
+    r"buenas",
+    r"(muchas )?gracias",
+    r"vale",
+    r"de acuerdo",
+    r"perfecto",
+    r"chao",
+    r"adios",
+    r"si",
+    r"no",
+    # Inglês
+    r"hello",
+    r"hi+",
+    r"good (morning|afternoon|evening|night)",
+    r"thanks?( you)?( so much)?",
+    r"thx",
+    r"bye",
+    r"great",
+    r"cool",
+    r"got it",
+    r"yes",
 ]
 
 _SOCIAL_ALTERNATIVES = "|".join(SOCIAL_TOKENS)
@@ -191,6 +280,14 @@ MEDICATION_PATTERNS = [
     r"|cetoprofeno|dorflex|buscopan|amoxicilina|azitromicina|cefalexina|omeprazol"
     r"|loratadina|desloratadina|prednisona|sertralina|fluoxetina|escitalopram"
     r"|domperidona|levotiroxina|metformina)\b",
+    # Espanhol
+    r"\b(medicamento|medicina|pastilla|jarabe)s?\b",
+    r"\bpuedo tomar\b",
+    r"\bcompatible con (la )?lactancia\b",
+    # Inglês
+    r"\b(medicine|medication|drug|pill|tablet|antibiotic|painkiller)s?\b",
+    r"\bcan i take\b",
+    r"\b(ibuprofen|acetaminophen|advil|motrin)\b",
 ]
 
 
@@ -202,6 +299,8 @@ VACCINE_PATTERNS = [
     r"\bimuniza\w*",
     r"\b(bcg|pentavalente|hexavalente|rotavirus|pneumococ\w*|meningococ\w*"
     r"|tetraviral|triplice viral|febre amarela|calendario vacinal)\b",
+    r"\bvacun\w*",
+    r"\b(vaccin\w*|immuniz\w*)",
 ]
 
 
@@ -210,7 +309,7 @@ def is_vaccine_question(text: str) -> bool:
 
 
 def vaccine_fallback_message() -> str:
-    return (
+    return _(
         "Não consegui consultar os calendários oficiais agora. 🙈 Você pode "
         "ver direto nos sites:\n"
         "• SUS (gratuito): https://www.gov.br/saude/pt-br/vacinacao/calendario\n"
@@ -255,7 +354,7 @@ def classify_risk(text: str) -> RiskAssessment:
 # ----------------------------------------------------------------------
 
 def emergency_message() -> str:
-    return (
+    return _(
         "⚠️ *Isso pode ser uma emergência.*\n\n"
         "Procure atendimento médico agora. Ligue *192* (SAMU) ou vá ao "
         "pronto-socorro mais próximo.\n\n"
@@ -264,7 +363,7 @@ def emergency_message() -> str:
 
 
 def medical_referral_message() -> str:
-    return (
+    return _(
         "O que você descreveu pode ser um sinal de alerta, e isso precisa ser "
         "avaliado por um profissional — não dá para checar isso por mensagem.\n\n"
         "Procure a *UBS*, o pediatra ou o pronto-atendimento hoje. "
@@ -275,7 +374,7 @@ def medical_referral_message() -> str:
 
 
 def safety_note() -> str:
-    return (
+    return _(
         "\n\n⚠️ Isso vale como informação geral. Se estiver acontecendo com "
         "você ou com o bebê agora, procure avaliação de um profissional de saúde."
     )
@@ -310,11 +409,11 @@ def sources_footer(arquivos: list[str]) -> str:
             nomes.append(nome)
     if not nomes:
         return ""
-    return "\n\n📚 _Fonte: " + "; ".join(nomes) + "_"
+    return "\n\n📚 _" + _("Fonte:") + " " + "; ".join(nomes) + "_"
 
 
 def elactancia_note() -> str:
-    return (
+    return _(
         "\n\n💊 Para conferir se um medicamento é compatível com a amamentação, "
         "consulte também o *e-Lactancia* (www.e-lactancia.org), referência "
         "gratuita mantida por especialistas, em espanhol e inglês. Antes de "
@@ -323,7 +422,7 @@ def elactancia_note() -> str:
 
 
 def small_talk_message() -> str:
-    return (
+    return _(
         "Oi! Estou por aqui. 💙\n\n"
         "Pode perguntar sobre amamentação, pega, produção de leite, sono do "
         "bebê, doação de leite ou cuidados do dia a dia."
@@ -331,7 +430,7 @@ def small_talk_message() -> str:
 
 
 def out_of_scope_message() -> str:
-    return (
+    return _(
         "Só consigo ajudar com dúvidas de *amamentação e cuidados com o bebê*, "
         "usando o material educativo da nossa base.\n\n"
         "Não encontrei essa resposta no material. Pode reformular a pergunta, "
@@ -340,7 +439,7 @@ def out_of_scope_message() -> str:
 
 
 def unsupported_media_message() -> str:
-    return (
+    return _(
         "Por enquanto entendo *mensagens de texto e áudio* — e, para quem "
         "autorizou guardar, *fotos da página de vacinas da caderneta*. "
         "Pode me contar sua dúvida por escrito ou mandar um áudio curto?"
@@ -348,7 +447,7 @@ def unsupported_media_message() -> str:
 
 
 def rate_limited_message() -> str:
-    return (
+    return _(
         "Recebi várias mensagens seguidas e preciso de uma pausa curta. "
         "Tente de novo em alguns minutos.\n\n"
         "Se for urgente, procure atendimento médico ou ligue *192*."
@@ -363,28 +462,30 @@ def welcome_message(planos: str = "") -> str:
     LGPD exige no tratamento de dado de saúde.
     """
     return (
-        "Olá! Sou o assistente educativo de *amamentação e cuidados com o bebê*. "
-        "Respondo de forma automatizada, com base em material técnico "
-        "(Ministério da Saúde e literatura de aleitamento).\n\n"
-        "*Importante:*\n"
-        "• Não faço diagnóstico nem prescrevo tratamento.\n"
-        "• Não substituo consulta com profissional de saúde.\n"
-        "• Em emergência, ligue *192* (SAMU).\n\n"
-        "Suas mensagens são usadas só para responder você. "
-        "Envie *SAIR* a qualquer momento para encerrar e apagar seu histórico.\n\n"
+        _("Olá! Sou o assistente educativo de *amamentação e cuidados com o bebê*. "
+          "Respondo de forma automatizada, com base em material técnico "
+          "(Ministério da Saúde e literatura de aleitamento).\n\n"
+          "*Importante:*\n"
+          "• Não faço diagnóstico nem prescrevo tratamento.\n"
+          "• Não substituo consulta com profissional de saúde.\n"
+          "• Em emergência, ligue *192* (SAMU).\n\n"
+          "Suas mensagens são usadas só para responder você. "
+          "Envie *SAIR* a qualquer momento para encerrar e apagar seu histórico.")
+        + "\n\n"
         + (planos + "\n\n" if planos else "")
-        + "Qual é a sua dúvida? Se quiser ideias do que perguntar, mande *DICAS*."
+        + _("Qual é a sua dúvida? Se quiser ideias do que perguntar, mande *DICAS*.")
+        + "\n\n" + idioma.LINHA_DE_IDIOMA[idioma.atual()]
     )
 
 
 def opt_out_message() -> str:
-    return (
+    return _(
         "Pronto, apaguei o histórico desta conversa. "
         "É só mandar uma mensagem quando quiser retomar. Cuide-se! 💙"
     )
 
 
-OPT_OUT_KEYWORDS = {"sair", "parar", "cancelar", "stop", "descadastrar"}
+OPT_OUT_KEYWORDS = {"sair", "parar", "cancelar", "stop", "descadastrar", "salir", "unsubscribe"}
 
 
 def is_opt_out(text: str) -> bool:
@@ -397,24 +498,29 @@ def is_opt_out(text: str) -> bool:
 DELETE_KEYWORDS = {
     "apagar", "apagar tudo", "apague tudo", "apagar meus dados",
     "excluir", "excluir meus dados", "excluir tudo",
+    "borrar", "borrar todo", "borrar mis datos", "eliminar", "eliminar mis datos",
+    "delete", "delete all", "delete everything", "delete my data", "erase",
 }
-MY_DATA_KEYWORDS = {"meus dados", "quais sao meus dados", "o que voce guardou"}
-_SIM = {"1", "sim", "pode", "pode guardar", "quero", "ok", "aceito", "pode sim"}
-_NAO = {"2", "nao", "nao guarde", "nao quero", "nao precisa", "nao, obrigada", "nao obrigada"}
+MY_DATA_KEYWORDS = {"meus dados", "quais sao meus dados", "o que voce guardou", "mis datos", "my data"}
+_SIM = {"1", "sim", "pode", "pode guardar", "quero", "ok", "aceito", "pode sim",
+        "si", "puedes guardar", "si, puedes guardar", "claro", "yes", "yes, save", "sure"}
+_NAO = {"2", "nao", "nao guarde", "nao quero", "nao precisa", "nao, obrigada", "nao obrigada",
+        "no", "no guardes", "no gracias", "no, gracias", "no thanks", "no, thanks",
+        "don't save", "dont save"}
 
 
 def is_delete_command(text: str) -> bool:
     return normalize(text).strip(" .!") in DELETE_KEYWORDS
 
 
-CONFIRM_KEYWORDS = {"confirmar", "confirmo", "pode apagar", "sim, apagar", "sim apagar"}
+CONFIRM_KEYWORDS = {"confirmar", "confirmo", "pode apagar", "sim, apagar", "sim apagar", "confirm"}
 
 
 def is_confirmation(text: str) -> bool:
     return normalize(text).strip(" .!") in CONFIRM_KEYWORDS
 
 
-STORE_KEYWORDS = {"guardar", "quero guardar", "pode guardar minhas conversas"}
+STORE_KEYWORDS = {"guardar", "quero guardar", "pode guardar minhas conversas", "save"}
 
 
 def is_store_command(text: str) -> bool:
@@ -422,15 +528,16 @@ def is_store_command(text: str) -> bool:
     return normalize(text).strip(" .!") in STORE_KEYWORDS
 
 
-PROFILE_KEYWORDS = {"perfil", "questionario", "meu perfil", "atualizar perfil"}
+PROFILE_KEYWORDS = {"perfil", "questionario", "meu perfil", "atualizar perfil", "mi perfil", "profile", "my profile"}
 
 
 def is_profile_command(text: str) -> bool:
     return normalize(text).strip(" .!") in PROFILE_KEYWORDS
 
 
-REMINDER_STOP = {"parar lembretes", "parar lembrete", "cancelar lembretes", "sem lembretes"}
-REMINDER_START = {"lembretes", "lembrete", "quero lembretes", "ativar lembretes"}
+REMINDER_STOP = {"parar lembretes", "parar lembrete", "cancelar lembretes", "sem lembretes",
+                 "detener recordatorios", "stop reminders"}
+REMINDER_START = {"lembretes", "lembrete", "quero lembretes", "ativar lembretes", "recordatorios", "reminders"}
 
 
 def is_reminder_stop(text: str) -> bool:
@@ -442,7 +549,7 @@ def is_reminder_start(text: str) -> bool:
 
 
 def reminders_question() -> str:
-    return (
+    return _(
         "📅 *Quer que eu te avise das vacinas?*\n\n"
         "No dia do mesversário em que houver vacina prevista no calendário do "
         "SUS, eu te mando uma mensagem. Para isso, guardo o seu número, "
@@ -452,25 +559,25 @@ def reminders_question() -> str:
 
 
 def reminders_yes_message() -> str:
-    return (
+    return _(
         "Combinado! 📅 No mesversário em que houver vacina prevista, eu te "
         "aviso. Para parar, mande *PARAR LEMBRETES*."
     )
 
 
 def reminders_no_message() -> str:
-    return "Tudo bem, sem lembretes. Se mudar de ideia, mande *LEMBRETES*."
+    return _("Tudo bem, sem lembretes. Se mudar de ideia, mande *LEMBRETES*.")
 
 
 def reminders_stopped_message() -> str:
-    return (
+    return _(
         "Pronto, não mando mais lembretes de vacina, e apaguei o seu número "
         "que estava guardado para isso. Se quiser de volta, mande *LEMBRETES*."
     )
 
 
 def reminders_need_consent_message() -> str:
-    return (
+    return _(
         "Consigo te avisar das vacinas no mesversário — mas, para isso, preciso "
         "guardar a data de nascimento do bebê, e isso pede a sua autorização. "
         "Mande *GUARDAR* para ver como funciona."
@@ -478,13 +585,13 @@ def reminders_need_consent_message() -> str:
 
 
 def reminders_need_profile_message() -> str:
-    return (
+    return _(
         "Para eu te avisar das vacinas, preciso saber a data de nascimento do "
         "bebê. Mande *PERFIL* para responder rapidinho."
     )
 
 
-PLAN_KEYWORDS = {"plano", "meu plano", "minhas perguntas", "quantas perguntas tenho"}
+PLAN_KEYWORDS = {"plano", "meu plano", "minhas perguntas", "quantas perguntas tenho", "mi plan", "my plan", "plan"}
 
 
 def is_plan_command(text: str) -> bool:
@@ -492,15 +599,19 @@ def is_plan_command(text: str) -> bool:
 
 
 HELP_KEYWORDS = {"dicas", "dica", "ajuda", "menu", "o que posso perguntar",
-                 "o que voce faz", "o que voce sabe", "como funciona"}
+                 "o que voce faz", "o que voce sabe", "como funciona",
+                 "consejos", "ayuda", "tips", "help"}
 
 
 def is_help_command(text: str) -> bool:
     return normalize(text).strip(" .!?") in HELP_KEYWORDS
 
 
-SUBSCRIBE_KEYWORDS = {"assinar", "quero assinar", "assinar plus", "assinar lactai plus", "assinatura"}
-CANCEL_SUBSCRIPTION_KEYWORDS = {"cancelar assinatura", "cancelar a assinatura", "cancelar plano", "cancelar plus"}
+SUBSCRIBE_KEYWORDS = {"assinar", "quero assinar", "assinar plus", "assinar lactai plus", "assinatura",
+                      "suscribir", "suscribirme", "suscribirse", "subscribe"}
+CANCEL_SUBSCRIPTION_KEYWORDS = {"cancelar assinatura", "cancelar a assinatura", "cancelar plano", "cancelar plus",
+                                "cancelar suscripcion", "cancelar la suscripcion",
+                                "cancel subscription", "cancel my subscription", "cancel plan"}
 
 
 def is_subscribe_command(text: str) -> bool:
@@ -511,8 +622,8 @@ def is_cancel_subscription_command(text: str) -> bool:
     return normalize(text).strip(" .!?") in CANCEL_SUBSCRIPTION_KEYWORDS
 
 
-FAMILY_KEYWORDS = {"familia", "modo familia", "minha familia"}
-LEAVE_FAMILY_KEYWORDS = {"sair da familia"}
+FAMILY_KEYWORDS = {"familia", "modo familia", "minha familia", "mi familia", "family", "my family", "family mode"}
+LEAVE_FAMILY_KEYWORDS = {"sair da familia", "salir de la familia", "leave family", "leave the family"}
 
 
 def is_family_command(text: str) -> bool:
@@ -525,7 +636,7 @@ def is_leave_family_command(text: str) -> bool:
 
 def remove_member_final(text: str) -> str | None:
     """"REMOVER 1234" -> "1234"."""
-    achado = re.fullmatch(r"remover\s+(\d{4})", normalize(text).strip(" .!"))
+    achado = re.fullmatch(r"(?:remover|quitar|remove)\s+(\d{4})", normalize(text).strip(" .!"))
     return achado[1] if achado else None
 
 
@@ -550,8 +661,11 @@ def memory_consent_question(url_politica: str = "") -> str:
     a política inteira. Mudou o texto, muda VERSAO_MEMORIA: a prova do
     consentimento aponta a versão lida.
     """
-    politica = f"Todos os detalhes: {url_politica}\n\n" if url_politica else ""
-    return (
+    politica = (
+        _("Todos os detalhes: {url}").format(url=idioma.com_idioma(url_politica)) + "\n\n"
+        if url_politica else ""
+    )
+    return _(
         "📒 *Posso guardar nossas conversas?*\n\n"
         "Com isso, eu consigo te ajudar melhor:\n"
         "• lembro do que você já me contou, sem você precisar repetir;\n"
@@ -563,35 +677,35 @@ def memory_consent_question(url_politica: str = "") -> str:
         "só para te atender. Se você passar 1 ano sem conversar comigo, sua "
         "conta fica inativa e é apagada 2 anos depois. Para apagar antes, "
         "mande *APAGAR*.\n\n"
-        f"{politica}"
+        "{politica}"
         "*1* – Pode guardar\n"
         "*2* – Não guarde"
-    )
+    ).format(politica=politica)
 
 
 def memory_already_stored_message() -> str:
-    return (
+    return _(
         "Já estou guardando nossas conversas. 💛 Para ver o que guardei, mande "
         "*MEUS DADOS*. Para apagar tudo, *APAGAR*."
     )
 
 
 def memory_consent_yes_message() -> str:
-    return (
+    return _(
         "Combinado! A partir de agora eu lembro das nossas conversas. 💛\n\n"
         "Para ver o que guardei, mande *MEUS DADOS*. Para apagar tudo, *APAGAR*."
     )
 
 
 def memory_consent_no_message() -> str:
-    return (
+    return _(
         "Tudo bem, não vou guardar nada. Continuo respondendo suas dúvidas "
         "normalmente. Se mudar de ideia, é só mandar *GUARDAR*."
     )
 
 
 def delete_confirmation_request() -> str:
-    return (
+    return _(
         "Tem certeza? Isso apaga *tudo* o que eu guardei — nossas conversas e "
         "as informações do bebê — e não pode ser desfeito.\n\n"
         "Para confirmar, mande *CONFIRMAR*. Se mudou de ideia, é só continuar "
@@ -600,7 +714,7 @@ def delete_confirmation_request() -> str:
 
 
 def deleted_message() -> str:
-    return (
+    return _(
         "Pronto, apaguei tudo o que estava guardado sobre você e o bebê. "
         "Se quiser voltar, é só mandar uma mensagem. Cuide-se! 💙"
     )
@@ -608,30 +722,31 @@ def deleted_message() -> str:
 
 def my_data_message(dados: dict) -> str:
     if not dados.get("conta_desde") and not dados.get("consentimentos"):
-        return (
+        return _(
             "Não tenho nada guardado sobre você: nossas conversas não são "
             "armazenadas. Para eu passar a lembrar, mande *GUARDAR*."
         )
-    nomes = {"memoria": "Guardar conversas", "lembretes": "Lembretes de vacina",
-             "melhoria": "Uso para melhorar o serviço"}
-    linhas = ["📒 *O que eu tenho guardado sobre você:*\n"]
+    nomes = {"memoria": _("Guardar conversas"), "lembretes": _("Lembretes de vacina"),
+             "melhoria": _("Uso para melhorar o serviço"), "familia": _("Modo família")}
+    linhas = [_("📒 *O que eu tenho guardado sobre você:*") + "\n"]
     if dados.get("conta_desde"):
-        linhas.append(f"• Conversas guardadas desde {dados['conta_desde']:%d/%m/%Y}")
-        linhas.append(f"• {dados['mensagens']} mensagens (suas e minhas)")
-        linhas.append(f"• {dados['bebes']} bebê(s), {dados['registros_do_bebe']} anotações")
+        linhas.append(_("• Conversas guardadas desde {data}").format(data=f"{dados['conta_desde']:%d/%m/%Y}"))
+        linhas.append(_("• {n} mensagens (suas e minhas)").format(n=dados["mensagens"]))
+        linhas.append(_("• {bebes} bebê(s), {registros} anotações").format(
+            bebes=dados["bebes"], registros=dados["registros_do_bebe"]))
     else:
-        linhas.append("• Nenhuma conversa guardada")
+        linhas.append(_("• Nenhuma conversa guardada"))
     if dados.get("perfil_texto"):
-        linhas.append("\n*Perfil:*")
+        linhas.append("\n" + _("*Perfil:*"))
         linhas.extend(f"• {linha}" for linha in dados["perfil_texto"].split("\n"))
-    linhas.append("\n*Suas autorizações:*")
+    linhas.append("\n" + _("*Suas autorizações:*"))
     for finalidade, decisao in dados.get("consentimentos", {}).items():
-        estado = "sim" if decisao["aceito"] else "não"
+        estado = _("sim") if decisao["aceito"] else _("não")
         linhas.append(f"• {nomes.get(finalidade, finalidade)}: {estado} ({decisao['em']:%d/%m/%Y})")
-    linhas.append(
-        "\nPara apagar tudo, mande *APAGAR*. Para uma cópia completa, escreva "
+    linhas.append("\n" + _(
+        "Para apagar tudo, mande *APAGAR*. Para uma cópia completa, escreva "
         "para o e-mail da política de privacidade."
-    )
+    ))
     return "\n".join(linhas)
 
 
@@ -645,35 +760,35 @@ def my_data_message(dados: dict) -> str:
 
 def pilot_welcome_message(limite_diario: int) -> str:
     limite = (
-        f"Nesta fase, cada pessoa pode fazer até *{limite_diario} perguntas por dia*. "
+        _("Nesta fase, cada pessoa pode fazer até *{n} perguntas por dia*.").format(n=limite_diario) + " "
         if limite_diario
         else ""
     )
     return (
-        "Pronto, seu número entrou na *fase de testes do LactAI*! 💛\n\n"
-        "Pode mandar suas dúvidas sobre amamentação e cuidados com o bebê, "
-        "por texto ou por áudio. "
-        f"{limite}"
-        "Sua opinião é o que vai fazer o serviço melhorar: quando quiser, "
-        "conte o que achou das respostas."
+        _("Pronto, seu número entrou na *fase de testes do LactAI*! 💛") + "\n\n"
+        + _("Pode mandar suas dúvidas sobre amamentação e cuidados com o bebê, "
+            "por texto ou por áudio.") + " "
+        + limite
+        + _("Sua opinião é o que vai fazer o serviço melhorar: quando quiser, "
+            "conte o que achou das respostas.")
     )
 
 
 def pilot_late_welcome_message(limite_diario: int) -> str:
     """Para quem pediu para entrar e ficou sem resposta, liberado pelo painel."""
     return (
-        "Oi! Você pediu para entrar na fase de testes do LactAI e nosso número "
-        "ficou fora do ar por um tempo. Desculpe a demora!\n\n"
+        _("Oi! Você pediu para entrar na fase de testes do LactAI e nosso número "
+          "ficou fora do ar por um tempo. Desculpe a demora!") + "\n\n"
         + pilot_welcome_message(limite_diario)
     )
 
 
 def pilot_already_member_message() -> str:
-    return "Você já faz parte da fase de testes. É só mandar a sua dúvida. 😊"
+    return _("Você já faz parte da fase de testes. É só mandar a sua dúvida. 😊")
 
 
 def pilot_invite_full_message() -> str:
-    return (
+    return _(
         "As vagas deste convite para a fase de testes já foram preenchidas. "
         "Se você acha que deveria participar, fale com quem te enviou o link.\n\n"
         "Em caso de emergência com o bebê, ligue *192*."
@@ -681,7 +796,7 @@ def pilot_invite_full_message() -> str:
 
 
 def pilot_closed_message() -> str:
-    return (
+    return _(
         "Oi! O LactAI está numa *fase de testes fechada*, só para quem "
         "recebeu convite. Se você recebeu um link de convite, toque nele "
         "para entrar.\n\n"
@@ -690,16 +805,16 @@ def pilot_closed_message() -> str:
 
 
 def daily_limit_message(limite: int) -> str:
-    return (
-        f"Você chegou ao limite de {limite} perguntas de hoje nesta fase de "
+    return _(
+        "Você chegou ao limite de {limite} perguntas de hoje nesta fase de "
         "testes. A contagem recomeça amanhã. 💛\n\n"
         "Se for uma situação urgente com o bebê, procure atendimento ou "
         "ligue *192*."
-    )
+    ).format(limite=limite)
 
 
 def budget_exhausted_message() -> str:
-    return (
+    return _(
         "O LactAI atingiu o limite de uso da fase de testes por enquanto, e "
         "não consegue responder novas perguntas agora.\n\n"
         "Se for uma situação urgente com o bebê, procure atendimento ou "

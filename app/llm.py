@@ -16,7 +16,9 @@ from dataclasses import dataclass, field
 
 from openai import OpenAI, OpenAIError
 
+from app import idioma
 from app.config import Settings
+from app.idioma import _
 from app.logging_utils import get_logger
 
 log = get_logger(__name__)
@@ -247,6 +249,7 @@ class AssistantEngine:
     def answer(self, user_text: str, history: list[dict] | None = None) -> Answer:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
         messages.extend(history or [])
+        messages.extend(instrucao_de_idioma())
         messages.append({"role": "user", "content": user_text})
 
         parametros = {
@@ -333,6 +336,7 @@ class AssistantEngine:
                 f"{PAGINA_SUS}\n\n{calendario.texto}"
             )})
         messages.extend(history or [])
+        messages.extend(instrucao_de_idioma())
         messages.append({"role": "user", "content": user_text})
         parametros = {
             "model": self.modelo,
@@ -544,8 +548,24 @@ def token_usage(response) -> tuple[int, int]:
     return campo("input_tokens", "prompt_tokens"), campo("output_tokens", "completion_tokens")
 
 
+def instrucao_de_idioma() -> list[dict]:
+    """Quem escolheu espanhol ou inglês recebe a resposta nesse idioma. O
+    material continua o mesmo (em português): só a resposta é traduzida."""
+    atual = idioma.atual()
+    if atual == idioma.PT:
+        return []
+    nome = idioma.NOME_PARA_O_MODELO[atual]
+    return [{"role": "system", "content": (
+        f"Responda SEMPRE em {nome}, mesmo que o material e as instruções estejam "
+        "em português. Traduza também os títulos das seções (por exemplo, \"No SUS\" "
+        "e \"Na rede particular\"), mantendo os nomes próprios (SUS, SBIm, UBS, "
+        "SAMU 192) e explicando-os brevemente na primeira menção. Não mude "
+        "nenhuma informação ao traduzir."
+    )}]
+
+
 def fallback_message() -> str:
-    return (
+    return _(
         "Não consegui consultar o material agora. Tente de novo em alguns minutos.\n\n"
         "Se houver febre, dificuldade para respirar, sonolência fora do comum, "
         "recusa em mamar ou piora, procure atendimento médico."

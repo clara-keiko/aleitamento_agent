@@ -18,6 +18,8 @@ import json
 import time
 from collections.abc import Callable
 
+from app import idioma
+from app.idioma import _
 from app.logging_utils import get_logger, pseudonymize
 from app.piloto import BRASILIA
 
@@ -39,12 +41,16 @@ def mesversario(nascimento: dt.date, hoje: dt.date) -> int | None:
     return meses if hoje.day == min(nascimento.day, ultimo_dia) else None
 
 
+def _meses(n: int) -> str:
+    return _("1 mês") if n == 1 else _("{n} meses").format(n=n)
+
+
 def idade_por_extenso(meses: int) -> str:
     if meses < 12:
-        return f"{meses} {'mês' if meses == 1 else 'meses'}"
+        return _meses(meses)
     anos, resto = divmod(meses, 12)
-    texto = f"{anos} {'ano' if anos == 1 else 'anos'}"
-    return texto + (f" e {resto} {'mês' if resto == 1 else 'meses'}" if resto else "")
+    texto = _("1 ano") if anos == 1 else _("{n} anos").format(n=anos)
+    return _("{anos} e {meses}").format(anos=texto, meses=_meses(resto)) if resto else texto
 
 
 PERGUNTA_CALENDARIO = """\
@@ -124,11 +130,19 @@ class LembretesDeVacina:
                 contagem["sem_vacina"] += 1
                 continue
 
-            bebe = "sua bebê" if item["sexo"] == "feminino" else "seu bebê"
+            # Cada destinatário no idioma dele: o modelo de mensagem precisa
+            # estar aprovado na Meta nesse idioma (ver docs/LEMBRETES.md).
+            idioma.definir(self.memoria.idioma(item["telefone"]))
+            codigo = (
+                self.settings.idioma_template if idioma.atual() == idioma.PT
+                else idioma.CODIGO_META[idioma.atual()]
+            )
+            bebe = _("sua bebê") if item["sexo"] == "feminino" else _("seu bebê")
             enviado = self.channel.send_template(
                 item["telefone"], self.settings.template_lembrete_vacina,
-                self.settings.idioma_template, [bebe, idade_por_extenso(meses)],
+                codigo, [bebe, idade_por_extenso(meses)],
             )
+            idioma.definir(idioma.PT)
             if enviado:
                 self.memoria.registrar_lembrete(item["bebe_id"], meses, "enviado")
                 contagem["enviados"] += 1

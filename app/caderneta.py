@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from openai import OpenAIError
 
+from app.idioma import N_, _
 from app.llm import token_usage
 from app.logging_utils import get_logger
 
@@ -152,56 +153,62 @@ def separar(leitura: LeituraCaderneta, nascimento: dt.date, hoje: dt.date):
 # ----------------------------------------------------------------------
 
 def mensagem_para_conferir(validas: list[VacinaLida], duvidosas: list[VacinaLida]) -> str:
-    linhas = ["📒 *Encontrei estas vacinas na foto:*"]
+    linhas = [_("📒 *Encontrei estas vacinas na foto:*")]
     linhas += [f"• {v.rotulo} — {v.data:%d/%m/%Y}" for v in validas]
     if duvidosas:
         nomes = ", ".join(v.rotulo for v in duvidosas)
-        linhas.append(f"\nNão consegui ler a data de: {nomes}. Essas eu não vou anotar.")
-    linhas.append(
-        "\n*Está certo?*\n1 – Sim, pode anotar\n2 – Tem erro, não anote"
+        linhas.append("\n" + _("Não consegui ler a data de: {nomes}. Essas eu não vou anotar.").format(nomes=nomes))
+    linhas.append("\n" + _(
+        "*Está certo?*\n1 – Sim, pode anotar\n2 – Tem erro, não anote"
         "\n\n_Leitura de foto pode errar. Confira sempre a caderneta com a UBS "
         "ou o pediatra._"
-    )
+    ))
     return "\n".join(linhas)
 
 
 def mensagem_anotadas(novas: int, repetidas: int) -> str:
-    texto = f"Anotado! ✅ {novas} vacina{'s' if novas != 1 else ''} no histórico do bebê."
+    texto = (
+        _("Anotado! ✅ 1 vacina no histórico do bebê.") if novas == 1
+        else _("Anotado! ✅ {n} vacinas no histórico do bebê.").format(n=novas)
+    )
     if repetidas:
-        texto += f" ({repetidas} já estava{'m' if repetidas != 1 else ''} anotada{'s' if repetidas != 1 else ''}.)"
-    return texto + (
-        "\n\nSe tiver mais páginas com vacinas, pode mandar a foto de cada uma. "
+        texto += " " + (
+            _("(1 já estava anotada.)") if repetidas == 1
+            else _("({n} já estavam anotadas.)").format(n=repetidas)
+        )
+    return texto + "\n\n" + _(
+        "Se tiver mais páginas com vacinas, pode mandar a foto de cada uma. "
         "Para ver o que guardei, *MEUS DADOS*."
     )
 
 
-MENSAGEM_NAO_ANOTADO = (
+MENSAGEM_NAO_ANOTADO = N_(
     "Tudo bem, não anotei nada. Você pode mandar outra foto — de frente, com "
     "boa luz, uma página por vez — ou me dizer as vacinas por texto."
 )
 
-MENSAGEM_NAO_E_CADERNETA = (
+MENSAGEM_NAO_E_CADERNETA = N_(
     "Por enquanto, em fotos, eu só consigo ler a *página de vacinas da "
     "caderneta* da criança. Não avalio fotos do bebê, da pele ou do peito: "
     "se for algo sobre a saúde de vocês, me conte por texto — e, se for "
     "urgente, procure atendimento ou ligue *192*."
 )
 
-MENSAGEM_ILEGIVEL = (
+MENSAGEM_ILEGIVEL = N_(
     "Não consegui ler as vacinas com segurança nesta foto. 🙈 Tente de novo: "
     "de frente, com boa luz, sem reflexo, uma página por vez."
 )
 
-MENSAGEM_SEM_AUTORIZACAO = (
+MENSAGEM_SEM_AUTORIZACAO = N_(
     "Consigo ler a página de vacinas da caderneta e anotar no histórico do "
     "bebê — mas, para guardar, preciso da sua autorização. Mande *GUARDAR* "
     "para ver como funciona."
 )
 
-MENSAGEM_SEM_BEBE = (
+MENSAGEM_SEM_BEBE = N_(
     "Para anotar as vacinas, primeiro preciso saber a data de nascimento do "
     "bebê. Mande *PERFIL* para responder rapidinho, e depois me mande a foto "
     "de novo."
 )
 
-MENSAGEM_FOTO_FALHOU = "Não consegui abrir a foto. 🙈 Pode mandar de novo?"
+MENSAGEM_FOTO_FALHOU = N_("Não consegui abrir a foto. 🙈 Pode mandar de novo?")

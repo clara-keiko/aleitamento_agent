@@ -105,7 +105,6 @@ web_channel = WebChannel()
 web_pipeline = MessagePipeline(settings, web_channel, engine, piloto=piloto)
 
 CHAT_HTML = Path(__file__).parent / "app" / "static" / "chat.html"
-PRIVACIDADE_HTML = Path(__file__).parent / "app" / "static" / "privacidade.html"
 
 if not settings.ready:
     # Avisa alto, mas deixa o processo de pé: sem isso a plataforma reinicia
@@ -623,25 +622,31 @@ antes de liberar, ou as boas-vindas não chegam. Nada foi alterado.</p>{voltar}"
 <table><tr><th>Final</th><th>Resultado</th></tr>{tabela}</table>{voltar}""")
 
 
-PLANOS_HTML = Path(__file__).parent / "app" / "static" / "planos.html"
+ESTATICOS = Path(__file__).parent / "app" / "static"
+
+
+def _pagina_no_idioma(nome: str, idioma_pedido: str | None) -> HTMLResponse:
+    """Versão da página no idioma pedido (?idioma=es|en); português sem isso."""
+    sufixo = f"_{idioma_pedido}" if idioma_pedido in ("es", "en") else ""
+    return HTMLResponse((ESTATICOS / f"{nome}{sufixo}.html").read_text(encoding="utf-8"))
 
 
 @app.get("/planos", response_class=HTMLResponse)
-def planos_e_pagamento() -> Response:
+def planos_e_pagamento(idioma: str | None = None) -> Response:
     """Preços, limites, pagamento, cancelamento e reembolso. Pública, como a
     política de privacidade: é o link das mensagens de limite e do ASSINAR."""
-    return HTMLResponse(PLANOS_HTML.read_text(encoding="utf-8"))
+    return _pagina_no_idioma("planos", idioma)
 
 
 @app.get("/privacidade", response_class=HTMLResponse)
-def privacidade() -> Response:
+def privacidade(idioma: str | None = None) -> Response:
     """Política de privacidade, sempre pública.
 
     Não depende de ENABLE_WEB nem de código de acesso: a Meta exige uma URL
     aberta para publicar o aplicativo, e um aviso de privacidade que só
     aparece para quem tem senha não cumpre o papel de aviso.
     """
-    return HTMLResponse(PRIVACIDADE_HTML.read_text(encoding="utf-8"))
+    return _pagina_no_idioma("privacidade", idioma)
 
 
 def _web_access_allowed(headers: dict) -> bool:

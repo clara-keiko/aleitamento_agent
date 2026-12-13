@@ -15,30 +15,46 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app import idioma
 from app.guardrails import normalize
+from app.idioma import N_, _
 from app.piloto import BRASILIA
 
-PULAR = {"pular", "pula", "nao sei", "prefiro nao dizer", "prefiro nao responder"}
-PARAR = {"parar questionario", "parar", "depois", "agora nao", "sair do questionario"}
+PULAR = {"pular", "pula", "nao sei", "prefiro nao dizer", "prefiro nao responder",
+         "saltar", "no se", "prefiero no decir", "skip", "i don't know", "dont know", "pass"}
+PARAR = {"parar questionario", "parar", "depois", "agora nao", "sair do questionario",
+         "detener", "despues", "ahora no", "stop", "later", "not now"}
 
 RELACOES = {"1": "mae", "mae": "mae", "2": "pai", "pai": "pai",
             "3": "responsavel_legal", "responsavel": "responsavel_legal",
             "responsavel legal": "responsavel_legal",
             "4": "outro", "outro": "outro", "outra": "outro", "outra pessoa": "outro",
-            "avo": "outro", "tia": "outro", "baba": "outro"}
+            "avo": "outro", "tia": "outro", "baba": "outro",
+            "madre": "mae", "mama": "mae", "mother": "mae", "mom": "mae", "mum": "mae",
+            "padre": "pai", "papa": "pai", "father": "pai", "dad": "pai",
+            "responsable": "responsavel_legal", "responsable legal": "responsavel_legal",
+            "legal guardian": "responsavel_legal", "guardian": "responsavel_legal",
+            "otra persona": "outro", "abuela": "outro", "someone else": "outro",
+            "other": "outro", "grandmother": "outro", "nanny": "outro"}
 FASES = {"1": "gestante", "gestante": "gestante", "gravida": "gestante",
-         "ainda nao": "gestante", "2": "nasceu", "nasceu": "nasceu", "ja nasceu": "nasceu"}
+         "ainda nao": "gestante", "2": "nasceu", "nasceu": "nasceu", "ja nasceu": "nasceu",
+         "embarazada": "gestante", "todavia no": "gestante", "ya nacio": "nasceu", "nacio": "nasceu",
+         "pregnant": "gestante", "not yet": "gestante", "born": "nasceu", "already born": "nasceu"}
 SEXOS = {"1": "feminino", "menina": "feminino", "feminino": "feminino",
-         "2": "masculino", "menino": "masculino", "masculino": "masculino"}
+         "2": "masculino", "menino": "masculino", "masculino": "masculino",
+         "nina": "feminino", "girl": "feminino", "nino": "masculino", "boy": "masculino"}
 ALEITAMENTO = {"1": "exclusivo", "so peito": "exclusivo", "peito": "exclusivo",
                "2": "misto", "peito e formula": "misto", "misto": "misto",
                "3": "formula", "so formula": "formula", "formula": "formula",
-               "4": "complementar", "complementar": "complementar"}
-NOMES_ALEITAMENTO = {"exclusivo": "só peito", "misto": "peito e fórmula",
-                     "formula": "só fórmula", "complementar": "leite e outros alimentos"}
+               "4": "complementar", "complementar": "complementar",
+               "solo pecho": "exclusivo", "pecho": "exclusivo", "breast only": "exclusivo",
+               "pecho y formula": "misto", "breast and formula": "misto", "mixed": "misto",
+               "solo formula": "formula", "formula only": "formula"}
+NOMES_ALEITAMENTO = {"exclusivo": N_("só peito"), "misto": N_("peito e fórmula"),
+                     "formula": N_("só fórmula"), "complementar": N_("leite e outros alimentos")}
 
 TEXTO = {
-    "relacao": (
+    "relacao": N_(
         "Para eu te conhecer melhor, umas perguntas rápidas — leva menos de "
         "um minuto. Pode responder *PULAR* em qualquer uma, ou *PARAR* para "
         "continuar outra hora.\n\n"
@@ -47,27 +63,27 @@ TEXTO = {
         "normalmente, mas não guardo informações sobre o bebê: a lei de proteção "
         "de dados (LGPD) só permite isso com a autorização deles._"
     ),
-    "fase": "*O bebê já nasceu?*\n1 – Ainda não, a gestação está em andamento\n2 – Já nasceu",
-    "dpp": "*Qual a data prevista para o parto?* (ex.: 15/03/2027)",
-    "nascimento": "*Qual a data de nascimento do bebê?* (ex.: 03/10/2026)",
-    "sexo": "*É menina ou menino?*\n1 – Menina\n2 – Menino",
-    "peso": "*Qual foi o último peso do bebê?* (ex.: 4,2 kg)",
-    "comprimento": "*E o último comprimento (altura)?* (ex.: 55 cm)",
-    "aleitamento": (
+    "fase": N_("*O bebê já nasceu?*\n1 – Ainda não, a gestação está em andamento\n2 – Já nasceu"),
+    "dpp": N_("*Qual a data prevista para o parto?* (ex.: 15/03/2027)"),
+    "nascimento": N_("*Qual a data de nascimento do bebê?* (ex.: 03/10/2026)"),
+    "sexo": N_("*É menina ou menino?*\n1 – Menina\n2 – Menino"),
+    "peso": N_("*Qual foi o último peso do bebê?* (ex.: 4,2 kg)"),
+    "comprimento": N_("*E o último comprimento (altura)?* (ex.: 55 cm)"),
+    "aleitamento": N_(
         "*Como o bebê está se alimentando agora?*\n1 – Só peito\n"
         "2 – Peito e fórmula\n3 – Só fórmula\n4 – Leite e outros alimentos"
     ),
-    "idade_mae_mae": "*Por último: quantos anos você tem?*",
-    "idade_mae_outro": "*Por último: quantos anos tem a mãe do bebê?*",
+    "idade_mae_mae": N_("*Por último: quantos anos você tem?*"),
+    "idade_mae_outro": N_("*Por último: quantos anos tem a mãe do bebê?*"),
 }
 
-FIM_OUTRO = (
+FIM_OUTRO = N_(
     "Obrigada! 💛 Como você não é mãe, pai ou responsável legal, eu não guardo "
     "informações sobre o bebê — é uma regra de proteção de dados de crianças. "
     "Continuo respondendo todas as suas dúvidas normalmente."
 )
 
-FIM_SEM_RELACAO = (
+FIM_SEM_RELACAO = N_(
     "Tudo bem! Sem saber se você é mãe, pai ou responsável legal, eu não "
     "guardo informações sobre o bebê — é uma regra de proteção de dados de "
     "crianças. Se quiser responder depois, mande *PERFIL*. Qual é a sua dúvida?"
@@ -157,13 +173,13 @@ class Questionario:
     def iniciar(self, numero: str, somente_relacao: bool = False) -> str:
         self._estados[numero] = _Estado("relacao", somente_relacao=somente_relacao)
         if somente_relacao:
-            return "Para eu te conhecer: *você é:*\n1 – Mãe\n2 – Pai\n3 – Responsável legal\n4 – Outra pessoa"
-        return TEXTO["relacao"]
+            return _("Para eu te conhecer: *você é:*\n1 – Mãe\n2 – Pai\n3 – Responsável legal\n4 – Outra pessoa")
+        return _(TEXTO["relacao"])
 
     def _pergunta(self, estado: _Estado) -> str:
         if estado.passo == "idade_mae":
-            return TEXTO["idade_mae_mae" if estado.relacao == "mae" else "idade_mae_outro"]
-        return TEXTO[estado.passo]
+            return _(TEXTO["idade_mae_mae" if estado.relacao == "mae" else "idade_mae_outro"])
+        return _(TEXTO[estado.passo])
 
     def pergunta_atual(self, numero: str) -> str:
         return self._pergunta(self._estados[numero])
@@ -175,7 +191,7 @@ class Questionario:
 
         if limpo in PARAR:
             self.encerrar(numero)
-            return (
+            return _(
                 "Tudo bem, paramos por aqui. Quando quiser continuar, mande "
                 "*PERFIL*. Qual é a sua dúvida?"
             )
@@ -187,13 +203,13 @@ class Questionario:
             # o pipeline responder; se é curta, pede de novo.
             if len(limpo) > 25 or "?" in texto:
                 return None
-            return "Não entendi 🙈 " + self._pergunta(estado)
+            return _("Não entendi 🙈") + " " + self._pergunta(estado)
         if proximo == "fim_relacao":
             self.encerrar(numero)
-            return "Anotado! 💛 Agora, qual é a sua dúvida?"
+            return _("Anotado! 💛 Agora, qual é a sua dúvida?")
         if proximo in ("outro", "sem_relacao"):
             self.encerrar(numero)
-            return FIM_OUTRO if proximo == "outro" else FIM_SEM_RELACAO
+            return _(FIM_OUTRO) if proximo == "outro" else _(FIM_SEM_RELACAO)
         if proximo == "fim":
             self.encerrar(numero)
             return self._resumo(estado)
@@ -241,7 +257,7 @@ class Questionario:
                 if not data or not hoje <= data <= hoje + dt.timedelta(days=300):
                     return None
                 m.salvar_gestacao(numero, data)
-                estado.anotado.append(f"parto previsto para {data:%d/%m/%Y}")
+                estado.anotado.append(_("parto previsto para {data}").format(data=f"{data:%d/%m/%Y}"))
             return "idade_mae"
 
         if passo == "nascimento":
@@ -252,7 +268,7 @@ class Questionario:
             if not data or not hoje - dt.timedelta(days=6 * 366) <= data <= hoje:
                 return None
             estado.bebe_id = m.salvar_bebe(numero, data)
-            estado.anotado.append(f"nasceu em {data:%d/%m/%Y}")
+            estado.anotado.append(_("nasceu em {data}").format(data=f"{data:%d/%m/%Y}"))
             return "sexo"
 
         if passo == "sexo":
@@ -261,7 +277,7 @@ class Questionario:
                 if not sexo:
                     return None
                 m.salvar_sexo(estado.bebe_id, sexo)
-                estado.anotado.append("menina" if sexo == "feminino" else "menino")
+                estado.anotado.append(_("menina") if sexo == "feminino" else _("menino"))
             return "peso"
 
         if passo == "peso":
@@ -270,7 +286,7 @@ class Questionario:
                 if gramas is None:
                     return None
                 m.registrar_do_bebe(estado.bebe_id, "peso_g", hoje, numero_valor=gramas)
-                estado.anotado.append(f"{gramas / 1000:.2f} kg".replace(".", ","))
+                estado.anotado.append(f"{idioma.decimal(gramas / 1000, 2)} kg")
             return "comprimento"
 
         if passo == "comprimento":
@@ -279,7 +295,7 @@ class Questionario:
                 if cm is None:
                     return None
                 m.registrar_do_bebe(estado.bebe_id, "altura_cm", hoje, numero_valor=cm)
-                estado.anotado.append(f"{cm:g} cm".replace(".", ","))
+                estado.anotado.append(f"{idioma.decimal(cm)} cm")
             return "aleitamento"
 
         if passo == "aleitamento":
@@ -288,7 +304,7 @@ class Questionario:
                 if not tipo:
                     return None
                 m.registrar_do_bebe(estado.bebe_id, "aleitamento", hoje, texto_valor=tipo)
-                estado.anotado.append(NOMES_ALEITAMENTO[tipo])
+                estado.anotado.append(_(NOMES_ALEITAMENTO[tipo]))
             return "idade_mae"
 
         if passo == "idade_mae":
@@ -297,20 +313,20 @@ class Questionario:
                 if idade is None:
                     return None
                 m.salvar_ano_nascimento_mae(numero, hoje.year - idade)
-                quem = "você" if estado.relacao == "mae" else "mãe"
-                estado.anotado.append(f"{quem}: {idade} anos")
+                quem = _("você") if estado.relacao == "mae" else _("mãe")
+                estado.anotado.append(_("{quem}: {idade} anos").format(quem=quem, idade=idade))
             return "fim"
 
         return None
 
     def _resumo(self, estado: _Estado) -> str:
-        anotado = "; ".join(estado.anotado) if estado.anotado else "nada por enquanto"
-        return (
-            f"Pronto, anotei! 📒 {anotado[0].upper() + anotado[1:]}.\n\n"
+        anotado = "; ".join(estado.anotado) if estado.anotado else _("nada por enquanto")
+        return _(
+            "Pronto, anotei! 📒 {anotado}.\n\n"
             "Vou levar isso em conta nas respostas. Quando o bebê for pesado ou "
             "medido de novo, é só me contar — ou mandar *PERFIL* para "
             "responder tudo de novo. Para ver o que guardei, *MEUS DADOS*."
-        )
+        ).format(anotado=anotado[0].upper() + anotado[1:])
 
 
 def idade_em_texto(nascimento: dt.date, hoje: dt.date) -> str:
@@ -319,14 +335,14 @@ def idade_em_texto(nascimento: dt.date, hoje: dt.date) -> str:
         meses -= 1
     if meses < 1:
         dias = (hoje - nascimento).days
-        return f"{dias} dia{'s' if dias != 1 else ''}"
+        return _("1 dia") if dias == 1 else _("{n} dias").format(n=dias)
     if meses < 24:
-        return f"{meses} {'mês' if meses == 1 else 'meses'}"
-    return f"{meses // 12} anos e {meses % 12} meses"
+        return _("1 mês") if meses == 1 else _("{n} meses").format(n=meses)
+    return _("{anos} anos e {meses} meses").format(anos=meses // 12, meses=meses % 12)
 
 
-_RELACAO = {"mae": "mãe", "pai": "pai", "responsavel_legal": "responsável legal",
-            "outro": "outro cuidador(a)"}
+_RELACAO = {"mae": N_("mãe"), "pai": N_("pai"), "responsavel_legal": N_("responsável legal"),
+            "outro": N_("outro cuidador(a)")}
 
 
 def descrever_perfil(perfil: dict | None, hoje: dt.date) -> str:
@@ -335,28 +351,35 @@ def descrever_perfil(perfil: dict | None, hoje: dt.date) -> str:
         return ""
     linhas = []
     if perfil.get("relacao"):
-        linhas.append(f"Quem conversa: {_RELACAO[perfil['relacao']]}")
+        linhas.append(_("Quem conversa: {quem}").format(quem=_(_RELACAO[perfil["relacao"]])))
     if perfil.get("ano_nascimento_mae"):
-        linhas.append(f"Idade da mãe: cerca de {hoje.year - perfil['ano_nascimento_mae']} anos")
+        linhas.append(_("Idade da mãe: cerca de {n} anos").format(
+            n=hoje.year - perfil["ano_nascimento_mae"]))
     if perfil.get("gestante") and perfil.get("data_provavel_parto"):
-        linhas.append(f"Gestante, parto previsto para {perfil['data_provavel_parto']:%d/%m/%Y}")
+        linhas.append(_("Gestante, parto previsto para {data}").format(
+            data=f"{perfil['data_provavel_parto']:%d/%m/%Y}"))
     for bebe in perfil.get("bebes", []):
-        partes = [f"nascido em {bebe['nascimento']:%d/%m/%Y} "
-                  f"({idade_em_texto(bebe['nascimento'], hoje)})"]
+        partes = [_("nascido em {data} ({idade})").format(
+            data=f"{bebe['nascimento']:%d/%m/%Y}", idade=idade_em_texto(bebe["nascimento"], hoje))]
         if bebe.get("sexo"):
-            partes.insert(0, "menina" if bebe["sexo"] == "feminino" else "menino")
+            partes.insert(0, _("menina") if bebe["sexo"] == "feminino" else _("menino"))
         if "peso_g" in bebe:
             gramas, em = bebe["peso_g"]
-            partes.append(f"último peso {gramas / 1000:.2f} kg em {em:%d/%m/%Y}".replace(".", ",", 1))
+            partes.append(_("último peso {peso} kg em {data}").format(
+                peso=idioma.decimal(gramas / 1000, 2), data=f"{em:%d/%m/%Y}"))
         if "altura_cm" in bebe:
             cm, em = bebe["altura_cm"]
-            partes.append(f"comprimento {cm:g} cm em {em:%d/%m/%Y}")
+            partes.append(_("comprimento {cm} cm em {data}").format(
+                cm=idioma.decimal(float(cm)), data=f"{em:%d/%m/%Y}"))
         if "aleitamento" in bebe:
-            partes.append(f"alimentação: {NOMES_ALEITAMENTO.get(bebe['aleitamento'][0], bebe['aleitamento'][0])}")
-        linhas.append("Bebê: " + ", ".join(partes))
+            tipo = bebe["aleitamento"][0]
+            nome = _(NOMES_ALEITAMENTO[tipo]) if tipo in NOMES_ALEITAMENTO else tipo
+            partes.append(_("alimentação: {tipo}").format(tipo=nome))
+        linhas.append(_("Bebê: {dados}").format(dados=", ".join(partes)))
         if bebe.get("vacinas"):
             anotadas = "; ".join(f"{r} ({d:%d/%m/%Y})" for r, d in bebe["vacinas"])
-            linhas.append(f"Vacinas anotadas (lidas da caderneta, conferidas pela pessoa): {anotadas}")
+            linhas.append(_("Vacinas anotadas (lidas da caderneta, conferidas pela pessoa): {lista}").format(
+                lista=anotadas))
     return "\n".join(linhas)
 
 
@@ -401,7 +424,9 @@ def ler_informacao_avulsa(texto: str) -> tuple[str, float] | None:
 
 def descrever_atualizacao(tipo: str, valor: float, hoje: dt.date) -> str:
     if tipo == "idade_mae":
-        return f"Sua idade: {int(valor)} anos"
+        return _("Sua idade: {n} anos").format(n=int(valor))
     if tipo == "peso_g":
-        return f"Peso do bebê: {valor / 1000:.2f} kg em {hoje:%d/%m/%Y}".replace(".", ",", 1)
-    return f"Comprimento do bebê: {valor:g} cm em {hoje:%d/%m/%Y}".replace(".", ",")
+        return _("Peso do bebê: {peso} kg em {data}").format(
+            peso=idioma.decimal(valor / 1000, 2), data=f"{hoje:%d/%m/%Y}")
+    return _("Comprimento do bebê: {cm} cm em {data}").format(
+        cm=idioma.decimal(float(valor)), data=f"{hoje:%d/%m/%Y}")

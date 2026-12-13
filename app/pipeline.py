@@ -8,9 +8,10 @@ no ar) e checagem de fundamentação depois.
 import datetime as dt
 import time
 
-from app import caderneta, familia, guardrails, pagamentos, planos, sugestoes
+from app import caderneta, familia, guardrails, idioma, pagamentos, planos, sugestoes
 from app.channels.base import Channel, IncomingMessage
 from app.config import Settings
+from app.idioma import _
 from app.lembretes import LEMBRETES, VERSAO_LEMBRETES
 from app.llm import AssistantEngine, fallback_message
 from app.logging_utils import get_logger, pseudonymize
@@ -116,6 +117,9 @@ class MessagePipeline:
         self._atualizacoes_pendentes: dict[str, tuple] = {}
         # Cancelamento nos 7 dias esperando 1 ou 2: número -> (pagamento, quando).
         self._cancelamentos_pendentes: dict[str, tuple] = {}
+        # Idioma de cada pessoa (cópia do banco) e quem pediu o menu.
+        self._idiomas: dict[str, str] = {}
+        self._menus_de_idioma: dict[str, float] = {}
         # Pedidos de exclusão esperando CONFIRMAR: número -> quando pediu.
         self._exclusoes_pendentes: dict[str, float] = {}
 
@@ -166,6 +170,8 @@ class MessagePipeline:
         outcome = "unknown"
 
         try:
+            # O idioma da pessoa vale para tudo o que sair desta mensagem.
+            idioma.definir(self._idioma_de(message.sender))
             outcome = self._handle(message, user)
             return outcome
         finally:
@@ -209,6 +215,10 @@ class MessagePipeline:
             self.channel.send_text(message.sender, guardrails.unsupported_media_message())
             return "nao_suportado"
 
+        troca = self._troca_de_idioma(message.sender, text)
+        if troca:
+            return troca
+
         direito = self._direitos_da_titular(message, text)
         if direito:
             return direito
@@ -227,6 +237,9 @@ class MessagePipeline:
         if self.known_users.is_first_contact(message.sender) and not self._ja_conhece(
             message.sender, consentiu
         ):
+            # "hola", "hello": quem chega escrevendo em espanhol ou inglês já
+            # recebe as boas-vindas no idioma dela.
+            self._detectar_idioma(message.sender, text)
             pergunta = (
                 "" if risk.level == guardrails.EMERGENCY_NOW
                 else self._pergunta_de_memoria(message.sender)
@@ -420,7 +433,7 @@ class MessagePipeline:
             if resposta is not None:
                 self._entradas_pendentes.pop(sender, None)
                 if not resposta:
-                    self.channel.send_text(sender, familia.NAO_ENTROU)
+                    self.channel.send_text(sender, _(familia.NAO_ENTROU))
                     return "familia_recusada"
                 return self._entrar_na_familia(sender, pendente[0], message.message_id)
 
@@ -431,10 +444,10 @@ class MessagePipeline:
             "situacao_do_convite", codigo, sender, familia.MAXIMO_MEMBROS, padrao="invalido"
         )
         if situacao != "valido":
-            self.channel.send_text(sender, familia.MOTIVOS[situacao])
+            self.channel.send_text(sender, _(familia.MOTIVOS[situacao]))
             return "familia_convite_invalido"
         self._entradas_pendentes[sender] = (codigo, time.monotonic())
-        self.channel.send_text(sender, familia.EXPLICACAO_PARA_O_CONVIDADO)
+        self.channel.send_text(sender, _(familia.EXPLICACAO_PARA_O_CONVIDADO))
         return "familia_convite"
 
     def _entrar_na_familia(self, sender: str, codigo: str, evidencia: str) -> str:
@@ -442,7 +455,7 @@ class MessagePipeline:
             "entrar_na_familia", sender, codigo, familia.MAXIMO_MEMBROS, padrao="invalido"
         )
         if resultado != "entrou":
-            self.channel.send_text(sender, familia.MOTIVOS.get(resultado, fallback_message()))
+            self.channel.send_text(sender, _(familia.MOTIVOS[resultado]) if resultado in familia.MOTIVOS else fallback_message())
             return "familia_convite_invalido"
         # O "1" respondeu a um texto que diz o que é guardado, compartilhado e
         # enviado: vale como consentimento para as três coisas, com a versão
@@ -458,7 +471,7 @@ class MessagePipeline:
             boas_vindas = self._boas_vindas() + "\n\n"
         self.channel.send_text(
             sender,
-            boas_vindas + familia.BEM_VINDA_A_FAMILIA + "\n\n"
+            boas_vindas + _(familia.BEM_VINDA_A_FAMILIA) + "\n\n"
             + self.questionario.iniciar(sender, somente_relacao=True),
         )
         return "familia_entrou"
@@ -470,14 +483,14 @@ class MessagePipeline:
 
         if guardrails.is_leave_family_command(text):
             saiu = self._na_memoria("sair_da_familia", sender, padrao=False)
-            self.channel.send_text(sender, familia.SAIU if saiu else familia.NAO_ESTA_EM_FAMILIA)
+            self.channel.send_text(sender, _(familia.SAIU) if saiu else _(familia.NAO_ESTA_EM_FAMILIA))
             return "familia_saiu" if saiu else "familia_nenhuma"
 
         final = guardrails.remove_member_final(text)
         if final:
             removido = self._na_memoria("remover_da_familia", sender, final, padrao=False)
             self.channel.send_text(
-                sender, familia.REMOVIDO if removido else familia.NAO_ACHEI_PARA_REMOVER
+                sender, _(familia.REMOVIDO) if removido else _(familia.NAO_ACHEI_PARA_REMOVER)
             )
             return "familia_removeu" if removido else "familia_remocao_falhou"
 
@@ -486,7 +499,7 @@ class MessagePipeline:
             if resposta is not None:
                 self._convites_familia_pendentes.discard(sender)
                 if not resposta:
-                    self.channel.send_text(sender, familia.CONVITE_CANCELADO)
+                    self.channel.send_text(sender, _(familia.CONVITE_CANCELADO))
                     return "familia_convite_cancelado"
                 self._na_memoria(
                     "decidir", sender, True, message.message_id, familia.FAMILIA,
@@ -511,22 +524,68 @@ class MessagePipeline:
             self.channel.send_text(sender, familia.situacao_do_membro())
             return "familia_membro"
         if not self._na_memoria("decisao", sender):
-            self.channel.send_text(sender, familia.PRECISA_GUARDAR)
+            self.channel.send_text(sender, _(familia.PRECISA_GUARDAR))
             return "familia_sem_memoria"
         assinatura = self._na_memoria("assinatura", sender)
         hoje = self.questionario._hoje()
         if not assinatura or assinatura["plano"] != planos.PLUS or assinatura["pago_ate"] < hoje:
-            self.channel.send_text(sender, familia.SO_NO_PLUS)
+            self.channel.send_text(sender, _(familia.SO_NO_PLUS))
             return "familia_so_no_plus"
         membros = info["membros"] if info else []
         vagas = familia.MAXIMO_MEMBROS - len(membros)
         situacao = familia.situacao_da_familia(membros) + "\n\n" if membros else ""
         if vagas <= 0:
-            self.channel.send_text(sender, situacao + familia.FAMILIA_CHEIA)
+            self.channel.send_text(sender, situacao + _(familia.FAMILIA_CHEIA))
             return "familia_cheia"
         self._convites_familia_pendentes.add(sender)
         self.channel.send_text(sender, situacao + familia.explicacao_para_o_titular(vagas))
         return "familia_explicada"
+
+    # ------------------------------------------------------------------
+    # Idioma
+    # ------------------------------------------------------------------
+    def _idioma_de(self, sender: str) -> str:
+        if sender not in self._idiomas and self.memoria is not None and self.channel.name != "web":
+            guardado = self._na_memoria("idioma", sender)
+            if guardado:
+                self._idiomas[sender] = guardado
+        return self._idiomas.get(sender, idioma.PT)
+
+    def _mudar_idioma(self, sender: str, novo: str) -> None:
+        self._idiomas[sender] = novo
+        idioma.definir(novo)
+        if self.memoria is not None and self.channel.name != "web":
+            self._na_memoria("salvar_idioma", sender, novo)
+
+    def _detectar_idioma(self, sender: str, texto: str) -> None:
+        """Só para quem ainda não tem idioma: a escolha da pessoa vale mais."""
+        if sender in self._idiomas:
+            return
+        detectado = idioma.detectar(texto)
+        if detectado:
+            self._mudar_idioma(sender, detectado)
+
+    def _troca_de_idioma(self, sender: str, text: str) -> str | None:
+        """IDIOMA mostra o menu; ESPAÑOL, ENGLISH ou PORTUGUÊS trocam direto."""
+        novo = idioma.pedido_de_idioma(text)
+        pediu_menu = time.monotonic() - self._menus_de_idioma.get(sender, -1e9)
+        if novo is None and pediu_menu < CONFIRMACAO_VALE_S:
+            novo = idioma.escolha_do_menu(text)
+        if novo:
+            self._menus_de_idioma.pop(sender, None)
+            primeira_vez = self.known_users.is_first_contact(sender)
+            self._mudar_idioma(sender, novo)
+            resposta = idioma.CONFIRMACAO[novo]
+            if primeira_vez and not self._ja_conhece(sender, None):
+                # Chegou já pedindo o idioma: as boas-vindas vêm nele.
+                resposta = self._boas_vindas() + self._pergunta_de_memoria(sender)
+            self.channel.send_text(sender, resposta)
+            return "idioma"
+        if idioma.e_menu(text):
+            self._menus_de_idioma[sender] = time.monotonic()
+            self.channel.send_text(sender, idioma.MENU)
+            return "menu_de_idioma"
+        return None
 
     def _boas_vindas(self) -> str:
         return guardrails.welcome_message(planos.aviso_de_planos(self.settings))
@@ -577,9 +636,9 @@ class MessagePipeline:
             if resposta is not None:
                 self._cadernetas_pendentes.pop(sender, None)
                 if not resposta:
-                    self.channel.send_text(sender, caderneta.MENSAGEM_NAO_ANOTADO)
+                    self.channel.send_text(sender, _(caderneta.MENSAGEM_NAO_ANOTADO))
                     return "vacinas_recusadas"
-                bebe_id, vacinas, _ = pendente
+                bebe_id, vacinas, _quando = pendente
                 anotadas = self._na_memoria(
                     "registrar_vacinas", bebe_id, [(v.rotulo, v.data) for v in vacinas]
                 )
@@ -615,9 +674,9 @@ class MessagePipeline:
             if resposta is not None:
                 self._atualizacoes_pendentes.pop(sender, None)
                 if not resposta:
-                    self.channel.send_text(sender, "Combinado, não alterei nada.")
+                    self.channel.send_text(sender, _("Combinado, não alterei nada."))
                     return "atualizacao_recusada"
-                tipo, valor, bebe_id, _ = atualizacao
+                tipo, valor, bebe_id, _quando = atualizacao
                 hoje = self.questionario._hoje()
                 if tipo == "idade_mae":
                     feito = self._na_memoria(
@@ -631,7 +690,7 @@ class MessagePipeline:
                 if feito is False:
                     self.channel.send_text(sender, fallback_message())
                     return "erro_memoria"
-                self.channel.send_text(sender, "Atualizado! ✅ Para ver tudo, *MEUS DADOS*.")
+                self.channel.send_text(sender, _("Atualizado! ✅ Para ver tudo, *MEUS DADOS*."))
                 return "perfil_atualizado"
 
         lembrete = self._lembretes_da_titular(message, text)
@@ -695,7 +754,7 @@ class MessagePipeline:
                 resposta = self.cobranca.assinar(sender, self.questionario._hoje())
             except Exception as exc:  # noqa: BLE001 - banco fora do ar
                 log.error("assinar falhou: %s", exc)
-                resposta = pagamentos.MENSAGEM_INDISPONIVEL
+                resposta = _(pagamentos.MENSAGEM_INDISPONIVEL)
             self.channel.send_text(sender, resposta)
             return "assinar"
 
@@ -812,6 +871,11 @@ class MessagePipeline:
                 self.channel.send_text(sender, guardrails.pilot_already_member_message())
                 return "convite_repetido"
             return None
+
+        # O texto do convite diz o idioma ("Quiero participar...", "I want
+        # to join..."); quem não tem convite recebe o aviso no idioma em que
+        # escreveu.
+        self._detectar_idioma(sender, texto)
 
         if codigo:
             resultado = self.piloto.usar_convite(sender, codigo)
@@ -951,14 +1015,14 @@ class MessagePipeline:
         o "quais ele já tomou?". Só para quem guarda e ainda não mandou."""
         bebes = (self._na_memoria("perfil", sender) or {}).get("bebes") or []
         if not bebes:
-            return (
+            return _(
                 "\n\n📷 Quer que eu anote as vacinas que o bebê já tomou? Mande "
                 "*PERFIL* (para eu saber a data de nascimento) e depois uma foto "
                 "da página de vacinas da caderneta."
             )
         if bebes[0].get("vacinas"):
             return ""
-        return (
+        return _(
             "\n\n📷 Dica: mande uma *foto da página de vacinas da caderneta* que "
             "eu anoto as que o bebê já tomou."
         )
@@ -985,7 +1049,8 @@ class MessagePipeline:
         descricao = descrever_atualizacao(tipo, valor, self.questionario._hoje())
         self.channel.send_text(
             sender,
-            f"Quer que eu atualize o seu perfil?\n• {descricao}\n\n1 – Sim\n2 – Não",
+            _("Quer que eu atualize o seu perfil?\n• {descricao}\n\n1 – Sim\n2 – Não").format(
+                descricao=descricao),
         )
         return "oferta_de_atualizacao"
 
@@ -1001,11 +1066,11 @@ class MessagePipeline:
             self.channel.send_text(sender, guardrails.unsupported_media_message())
             return "nao_suportado"
         if not self._na_memoria("decisao", sender):
-            self.channel.send_text(sender, caderneta.MENSAGEM_SEM_AUTORIZACAO)
+            self.channel.send_text(sender, _(caderneta.MENSAGEM_SEM_AUTORIZACAO))
             return "foto_sem_autorizacao"
         bebes = (self._na_memoria("perfil", sender) or {}).get("bebes") or []
         if not bebes:
-            self.channel.send_text(sender, caderneta.MENSAGEM_SEM_BEBE)
+            self.channel.send_text(sender, _(caderneta.MENSAGEM_SEM_BEBE))
             return "foto_sem_bebe"
 
         bloqueio = self._checar_limites(sender)
@@ -1014,7 +1079,7 @@ class MessagePipeline:
 
         imagem = self.channel.fetch_media(message)
         if not imagem:
-            self.channel.send_text(sender, caderneta.MENSAGEM_FOTO_FALHOU)
+            self.channel.send_text(sender, _(caderneta.MENSAGEM_FOTO_FALHOU))
             return "foto_falhou"
 
         # A foto só existe nesta função: é lida e descartada aqui.
@@ -1025,7 +1090,7 @@ class MessagePipeline:
             self.channel.send_text(sender, fallback_message())
             return "erro_modelo"
         if not leitura.e_caderneta:
-            self.channel.send_text(sender, caderneta.MENSAGEM_NAO_E_CADERNETA)
+            self.channel.send_text(sender, _(caderneta.MENSAGEM_NAO_E_CADERNETA))
             return "foto_nao_caderneta"
 
         bebe = bebes[0]  # o mais novo
@@ -1033,7 +1098,7 @@ class MessagePipeline:
             leitura, bebe["nascimento"], self.questionario._hoje()
         )
         if not validas:
-            self.channel.send_text(sender, caderneta.MENSAGEM_ILEGIVEL)
+            self.channel.send_text(sender, _(caderneta.MENSAGEM_ILEGIVEL))
             return "foto_ilegivel"
 
         self._cadernetas_pendentes[sender] = (bebe["id"], validas, time.monotonic())
@@ -1052,6 +1117,8 @@ class MessagePipeline:
         self._lembretes_pendentes.discard(sender)
         self._convites_familia_pendentes.discard(sender)
         self._entradas_pendentes.pop(sender, None)
+        self._idiomas.pop(sender, None)
+        self._menus_de_idioma.pop(sender, None)
 
     def _resolve_text(self, message: IncomingMessage) -> str | None:
         """Texto da mensagem, transcrevendo áudio quando necessário."""
